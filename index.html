@@ -72,6 +72,10 @@
             <span>Practice</span>
             <span class="nav-live-dot" id="sidebarLiveDot" hidden></span>
           </button>
+          <button type="button" class="nav-item" data-nav="mantras">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
+            <span>Mantras AI</span>
+          </button>
           <button type="button" class="nav-item" data-nav="history">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
             <span>History</span>
@@ -123,6 +127,10 @@
         </span>
         <span>Practice</span>
       </button>
+      <button type="button" class="bottom-nav-item" data-nav="mantras">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
+        <span>Mantras</span>
+      </button>
       <button type="button" class="bottom-nav-item" data-nav="history">
         <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
         <span>History</span>
@@ -134,6 +142,7 @@
     </nav>
 
     <input type="file" id="jsonFileInput" accept=".json,application/json" hidden />
+    <input type="file" id="seqAudioFileInput" accept="audio/*" hidden />
 
     <!-- Native Mobile PWA Install Bottom Sheet -->
     <div class="sheet-backdrop" id="installSheetModal" hidden role="dialog" aria-modal="true" aria-labelledby="installSheetTitle">
@@ -230,7 +239,7 @@
           </span>
           <strong>Daily</strong>
           <span class="mode-duration" id="durDaily">~ 7 min</span>
-          <span class="mode-seq">11 • 11 • 3 • 3</span>
+          <span class="mode-seq" id="seqDaily">11 • 11 • 3 • 3</span>
         </button>
 
         <button type="button" class="mode-card" data-mode="quick" role="radio" aria-checked="false">
@@ -239,7 +248,7 @@
           </span>
           <strong>Quick</strong>
           <span class="mode-duration" id="durQuick">~ 3 min</span>
-          <span class="mode-seq">3 • 3 • 1 • 1</span>
+          <span class="mode-seq" id="seqQuick">3 • 3 • 1 • 1</span>
         </button>
 
         <button type="button" class="mode-card" data-mode="deep" role="radio" aria-checked="false">
@@ -248,7 +257,7 @@
           </span>
           <strong>Deep</strong>
           <span class="mode-duration" id="durDeep">~ 18 min</span>
-          <span class="mode-seq">21 • 21 • 7 • 7</span>
+          <span class="mode-seq" id="seqDeep">21 • 21 • 7 • 7</span>
         </button>
       </div>
 
@@ -503,7 +512,190 @@
     </section>
   </template>
 
-  <!-- 8. HISTORY SCREEN TEMPLATE -->
+  <!-- 8. MANTRAS AI STUDIO & CUSTOMIZER TEMPLATE -->
+  <template id="mantrasTemplate">
+    <section class="page-view mantras-page">
+      <div class="page-header">
+        <div>
+          <h1>Mantra AI &amp; Customizer</h1>
+          <p>Offline AI Mantra Finder, smart Sadhana builder, and custom mantra studio.</p>
+        </div>
+        <div class="subtab-bar" id="mantraSubtabs" role="tablist" aria-label="Mantra Studio Sections">
+          <button type="button" class="subtab-btn active" role="tab" aria-selected="true" data-subtab="discover">✨ AI Finder</button>
+          <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-subtab="sequence">📿 Sequence <span class="subtab-count" id="seqCountBadge">4</span></button>
+          <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-subtab="create">＋ Custom</button>
+        </div>
+      </div>
+
+      <!-- Subtab 1: AI Finder -->
+      <div class="mantra-subpanel" id="mantraSubDiscover">
+        <div class="card ai-search-card">
+          <div class="ai-search-head">
+            <span class="ai-badge">✨ Offline JS AI Engine</span>
+            <span class="ai-hint">Try English or Hinglish goals, moods, deities, or duration</span>
+          </div>
+          <div class="ai-input-row">
+            <input type="search" id="aiQueryInput" class="text-input" placeholder="e.g. '5 min stress relief before office', 'health & protection', 'padhai focus'…" autocomplete="off" />
+            <button type="button" class="gold-cta-btn ai-plan-btn" id="aiBuildRoutineBtn">✨ Build AI Routine</button>
+          </div>
+          <div class="ai-quick-chips" id="aiQuickChips"></div>
+        </div>
+
+        <!-- AI Generated Sadhana Routine Card -->
+        <div class="card ai-routine-card" id="aiRoutineCard" hidden>
+          <div class="ai-routine-head">
+            <div>
+              <span class="ai-badge">✨ AI Sadhana Plan</span>
+              <h3 id="aiRoutineHeadline">Personalized Sadhana</h3>
+              <p id="aiRoutineNote"></p>
+            </div>
+            <button type="button" class="sheet-close-btn" id="closeAiRoutineBtn" aria-label="Dismiss AI plan">✕</button>
+          </div>
+          <div class="ai-routine-list" id="aiRoutineList"></div>
+          <div class="ai-routine-actions">
+            <button type="button" class="gold-cta-btn small-cta" id="applyAiRoutineReplaceBtn">Use This Sequence</button>
+            <button type="button" class="secondary-btn small-btn" id="applyAiRoutineAppendBtn">+ Add Missing to My Sequence</button>
+          </div>
+        </div>
+
+        <!-- Category Filters & Results -->
+        <div class="mantra-filter-bar">
+          <div class="filter-pills" id="mantraCatPills" role="tablist" aria-label="Mantra categories"></div>
+          <span class="panel-sub" id="aiResultsMeta">30 mantras</span>
+        </div>
+
+        <div class="mantra-catalog-grid" id="aiMantraGrid"></div>
+      </div>
+
+      <!-- Subtab 2: My Active Sadhana Sequence -->
+      <div class="mantra-subpanel" id="mantraSubSequence" hidden>
+        <div class="card sequence-toolbar">
+          <div>
+            <strong id="sequenceSummaryTitle">Active Sadhana Sequence</strong>
+            <span class="panel-sub" id="sequenceSummarySub">Reorder, adjust repetition counts, attach custom audio, or remove mantras.</span>
+          </div>
+          <div class="sequence-toolbar-btns">
+            <button type="button" class="ghost-btn small-btn" id="resetSequenceBtn">↺ Reset Default 4</button>
+            <button type="button" class="secondary-btn small-btn" id="startFromSequenceBtn">▶ Practice Now</button>
+          </div>
+        </div>
+        <div class="sequence-list" id="mySequenceList"></div>
+      </div>
+
+      <!-- Subtab 3: Create / Edit Custom Mantra -->
+      <div class="mantra-subpanel" id="mantraSubCreate" hidden>
+        <div class="card custom-form-card">
+          <div class="panel-head">
+            <h3 id="cmFormHeading">Create Your Own Mantra</h3>
+            <button type="button" class="secondary-btn small-btn" id="cmAiSuggestBtn">✨ AI Auto-Fill Details</button>
+          </div>
+          <form id="customMantraForm" class="custom-mantra-form" novalidate>
+            <input type="hidden" id="cmEditKey" value="" />
+            <div class="cm-row-2">
+              <div class="cm-field">
+                <label class="field-label" for="cmTitle">Mantra Name *</label>
+                <input type="text" id="cmTitle" class="text-input compact" placeholder="e.g. Om Namah Shivaya" maxlength="80" required />
+              </div>
+              <div class="cm-field">
+                <label class="field-label" for="cmDeity">Deity / Tradition</label>
+                <input type="text" id="cmDeity" class="text-input compact" placeholder="e.g. Shiva, Family Prayer" maxlength="48" />
+              </div>
+            </div>
+
+            <div class="cm-row-2">
+              <div class="cm-field">
+                <label class="field-label" for="cmCategory">Category</label>
+                <select id="cmCategory" class="select-input full-width">
+                  <option value="beginnings">Beginnings</option>
+                  <option value="focus">Focus &amp; Wisdom</option>
+                  <option value="peace">Peace &amp; Calm</option>
+                  <option value="prosperity">Prosperity</option>
+                  <option value="health">Health &amp; Healing</option>
+                  <option value="courage">Courage &amp; Protection</option>
+                  <option value="morning">Morning &amp; Energy</option>
+                  <option value="devotion" selected>Devotion &amp; Guru</option>
+                </select>
+              </div>
+              <div class="cm-field">
+                <label class="field-label" for="cmSymbol">Symbol</label>
+                <select id="cmSymbol" class="select-input full-width">
+                  <option value="ॐ">ॐ Om</option>
+                  <option value="☀">☀ Surya / Light</option>
+                  <option value="✧">✧ Wisdom Star</option>
+                  <option value="✺">✺ Prosperity Lotus</option>
+                  <option value="🪷">🪷 Lotus</option>
+                  <option value="☸">☸ Dharma Chakra</option>
+                  <option value="🔱">🔱 Shakti</option>
+                  <option value="⚡">⚡ Strength</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="cm-field">
+              <label class="field-label" for="cmSanskrit">Mantra Text (Sanskrit / Hindi / English — one line per verse) *</label>
+              <textarea id="cmSanskrit" class="text-input textarea-input" rows="3" placeholder="ॐ नमः शिवाय" required></textarea>
+            </div>
+
+            <div class="cm-field">
+              <label class="field-label" for="cmTranslit">Transliteration (Pronunciation Guide)</label>
+              <input type="text" id="cmTranslit" class="text-input compact" placeholder="e.g. Om Namah Shivaya" maxlength="320" />
+            </div>
+
+            <div class="cm-row-2">
+              <div class="cm-field">
+                <label class="field-label" for="cmHindi">Hindi Meaning (Optional)</label>
+                <input type="text" id="cmHindi" class="text-input compact" placeholder="सरल हिंदी अर्थ" maxlength="360" />
+              </div>
+              <div class="cm-field">
+                <label class="field-label" for="cmMeaning">English Meaning / Intention</label>
+                <input type="text" id="cmMeaning" class="text-input compact" placeholder="e.g. I bow to inner stillness and strength" maxlength="360" />
+              </div>
+            </div>
+
+            <div class="cm-counts-row">
+              <div class="cm-field">
+                <label class="field-label" for="cmQuick">Quick Reps</label>
+                <input type="number" id="cmQuick" class="text-input compact" min="1" max="108" value="3" />
+              </div>
+              <div class="cm-field">
+                <label class="field-label" for="cmDaily">Daily Reps</label>
+                <input type="number" id="cmDaily" class="text-input compact" min="1" max="108" value="11" />
+              </div>
+              <div class="cm-field">
+                <label class="field-label" for="cmDeep">Deep Reps</label>
+                <input type="number" id="cmDeep" class="text-input compact" min="1" max="108" value="21" />
+              </div>
+            </div>
+
+            <!-- Custom Audio Studio -->
+            <div class="cm-audio-box">
+              <div class="cm-audio-head">
+                <strong>Voice &amp; Custom Audio (Offline)</strong>
+                <span class="status-badge" id="cmAudioStatus">Offline TTS Voice</span>
+              </div>
+              <p class="cm-audio-desc">Automatic voice chanting works out of the box. Optionally upload an MP3/WAV file or record your own chanting voice (stored privately on this device).</p>
+              <div class="setting-btn-row">
+                <button type="button" class="ghost-btn small-btn" id="cmUploadAudioBtn">⬆ Upload Audio</button>
+                <button type="button" class="ghost-btn small-btn" id="cmRecordAudioBtn">🎙 Record Voice</button>
+                <button type="button" class="secondary-btn small-btn" id="cmTestAudioBtn">▶ Test Chant</button>
+                <button type="button" class="ghost-btn small-btn danger-btn" id="cmClearAudioBtn" hidden>✕ Remove Audio</button>
+              </div>
+              <input type="file" id="cmAudioFile" accept="audio/*" hidden />
+            </div>
+
+            <div class="form-error" id="cmFormError" hidden>Please enter both a Mantra Name and Mantra Text.</div>
+
+            <div class="cm-submit-row">
+              <button type="submit" class="gold-cta-btn" id="cmSubmitBtn">Save &amp; Add to My Sadhana</button>
+              <button type="button" class="ghost-btn" id="cmCancelEditBtn" hidden>Cancel Edit</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </template>
+
+  <!-- 9. HISTORY SCREEN TEMPLATE -->
   <template id="historyTemplate">
     <section class="page-view history-page">
       <div class="page-header">
@@ -757,7 +949,7 @@
           <div class="setting-row">
             <div class="setting-label">
               <strong>Version &amp; Updates</strong>
-              <span id="setAppVersion">Nitya Sadhana v2.1.0</span>
+              <span id="setAppVersion">Nitya Sadhana v2.2.0</span>
             </div>
             <button type="button" class="ghost-btn small-btn" id="checkUpdateBtn">Check Update</button>
           </div>
@@ -786,6 +978,8 @@
     </section>
   </template>
 
+  <script src="js/mantra-library.js" defer></script>
+  <script src="js/ai-engine.js" defer></script>
   <script src="js/config.js" defer></script>
   <script src="js/storage.js" defer></script>
   <script src="js/audio.js" defer></script>

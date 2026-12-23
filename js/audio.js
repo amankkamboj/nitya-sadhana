@@ -1,6 +1,7 @@
 /* Nitya Sadhana — Audio, Ambience, Bell & Voice Engine */
 window.NityaAudio = (() => {
   const { MANTRAS, SANKALPA_VOICE } = window.NityaConfig;
+  const Storage = window.NityaStorage;
 
   const engine = {
     audioCtx: null,
@@ -9,6 +10,7 @@ window.NityaAudio = (() => {
     currentAudio: null,
     audioCache: {},
     audioBlobUrls: {},
+    customBlobUrls: {},
     speaking: false,
     paused: false,
     ambienceOn: true,
@@ -20,7 +22,10 @@ window.NityaAudio = (() => {
     voiceName: '',
     toneTimer: null,
     ttsTimer: null,
+    ttsLineInterval: null,
     cancelActiveResolve: null,
+    mediaRecorder: null,
+    mediaStream: null,
   };
 
   function applySettings(prefs) {
@@ -151,6 +156,8 @@ window.NityaAudio = (() => {
     engine.toneTimer = null;
     clearTimeout(engine.ttsTimer);
     engine.ttsTimer = null;
+    clearInterval(engine.ttsLineInterval);
+    engine.ttsLineInterval = null;
     if (engine.currentAudio) {
       try {
         engine.currentAudio.onended = null;
@@ -295,7 +302,100 @@ window.NityaAudio = (() => {
     });
   }
 
-  async function speakAsync(text, { audioUrl = null, translit = '', onLineTick = null } = {}) {
+  async function setCustomAudioBlob(key, blob) {
+    if (!key || !blob) return false;
+    if (engine.customBlobUrls[key]) {
+      try { URL.revokeObjectURL(engine.customBlobUrls[key]); } catch {}
+    }
+    const url = URL.createObjectURL(blob);
+    engine.customBlobUrls[key] = url;
+    const cacheKey = `custom:${key}`;
+    engine.audioBlobUrls[cacheKey] = url;
+    delete engine.audioCache[cacheKey];
+    if (Storage && Storage.saveCustomAudio) {
+      return Storage.saveCustomAudio(key, blob);
+    }
+    return true;
+  }
+
+  async function clearCustomAudioBlob(key) {
+    if (!key) return;
+    if (engine.customBlobUrls[key]) {
+      try { URL.revokeObjectURL(engine.customBlobUrls[key]); } catch {}
+      delete engine.customBlobUrls[key];
+    }
+    const cacheKey = `custom:${key}`;
+    delete engine.audioBlobUrls[cacheKey];
+    delete engine.audioCache[cacheKey];
+    if (Storage && Storage.deleteCustomAudio) {
+      await Storage.deleteCustomAudio(key);
+    }
+  }
+
+  async function resolveCustomAudioUrl(key) {
+    if (!key) return null;
+    const cacheKey = `custom:${key}`;
+    if (engine.audioBlobUrls[cacheKey]) return cacheKey;
+    if (!Storage || !Storage.loadCustomAudio) return null;
+    const blob = await Storage.loadCustomAudio(key);
+    if (!blob) return null;
+    const url = URL.createObjectURL(blob);
+    engine.customBlobUrls[key] = url;
+    engine.audioBlobUrls[cacheKey] = url;
+    return cacheKey;
+  }
+
+  function isRecordingSupported() {
+    return Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  }
+
+  async function startRecording() {
+    if (!isRecordingSupported()) {
+      throw new Error('Voice recording is not supported in this browser');
+    }
+    stopCurrentAudio();
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    engine.mediaStream = stream;
+    const chunks = [];
+    const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg']
+      .find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+    const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    engine.mediaRecorder = recorder;
+    recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+
+    const donePromise = new Promise((resolve, reject) => {
+      recorder.onstop = () => {
+        try { stream.getTracks().forEach(t => t.stop()); } catch {}
+        engine.mediaStream = null;
+        engine.mediaRecorder = null;
+        const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+        resolve(blob);
+      };
+      recorder.onerror = err => {
+        try { stream.getTracks().forEach(t => t.stop()); } catch {}
+        engine.mediaStream = null;
+        engine.mediaRecorder = null;
+        reject(err);
+      };
+    });
+    recorder.start();
+    return {
+      stop: () => {
+        if (recorder.state !== 'inactive') recorder.stop();
+        return donePromise;
+      },
+    };
+  }
+
+  async function speakAsync(text, { audioUrl = null, customAudioKey = null, translit = '', baseSeconds = 8, onLineTick = null } = {}) {
+    if (customAudioKey) {
+      const customCacheKey = await resolveCustomAudioUrl(customAudioKey);
+      if (customCacheKey) {
+        const res = await playAudioFileAsync(customCacheKey, { onLineTick });
+        if (res === true) return true;
+        if (res === 'aborted') return false;
+      }
+    }
     if (audioUrl) {
       const res = await playAudioFileAsync(audioUrl, { onLineTick });
       if (res === true) return true;
@@ -316,11 +416,23 @@ window.NityaAudio = (() => {
 
       let settled = false;
       const startedAt = Date.now();
+      const estMs = Math.max(2400, (baseSeconds || 8) * (0.66 / Math.max(0.45, engine.chantSpeed)) * 1000);
+      if (typeof onLineTick === 'function') {
+        clearInterval(engine.ttsLineInterval);
+        engine.ttsLineInterval = setInterval(() => {
+          if (engine.paused) return;
+          const ratio = Math.min(0.99, (Date.now() - startedAt) / estMs);
+          onLineTick(ratio);
+        }, 250);
+      }
+
       const finish = ok => {
         if (settled) return;
         settled = true;
         clearTimeout(engine.ttsTimer);
         engine.ttsTimer = null;
+        clearInterval(engine.ttsLineInterval);
+        engine.ttsLineInterval = null;
         if (engine.cancelActiveResolve === finish) engine.cancelActiveResolve = null;
         engine.speaking = false;
         if (ok === true && (Date.now() - startedAt) < 180) {
@@ -356,6 +468,11 @@ window.NityaAudio = (() => {
     pausePlayback,
     resumePlayback,
     getVoices,
+    setCustomAudioBlob,
+    clearCustomAudioBlob,
+    resolveCustomAudioUrl,
+    isRecordingSupported,
+    startRecording,
     speakAsync,
   };
 })();
