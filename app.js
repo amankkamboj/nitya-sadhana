@@ -16,6 +16,11 @@
   const fullscreenBtn = document.getElementById('fullscreenBtn');
   const headerSettingsBtn = document.getElementById('headerSettingsBtn');
   const headerLangBtn = document.getElementById('headerLangBtn');
+  const updateHeaderBtn = document.getElementById('updateHeaderBtn');
+  const updateBanner = document.getElementById('updateBanner');
+  const updateBannerText = document.getElementById('updateBannerText');
+  const applyUpdateBtn = document.getElementById('applyUpdateBtn');
+  const dismissUpdateBtn = document.getElementById('dismissUpdateBtn');
   const installHeaderBtn = document.getElementById('installHeaderBtn');
   const offlineState = document.getElementById('offlineState');
   const sidebarProfileBtn = document.getElementById('sidebarProfileBtn');
@@ -89,6 +94,9 @@
     installPrompt: null,
     installBannerDismissed: false,
     swRegistration: null,
+    waitingWorker: null,
+    remoteVersionAvailable: null,
+    reloadingForUpdate: false,
     wakeLock: null,
     recentCompletionGlow: false,
   };
@@ -3009,19 +3017,14 @@
         showToast('Finish your active session before updating');
         return;
       }
-      if (state.swRegistration) {
-        try {
-          await state.swRegistration.update();
-          if (state.swRegistration.installing || state.swRegistration.waiting) {
-            showToast('✨ New version downloading — reload to apply');
-          } else {
-            showToast(`✓ Nitya Sadhana v${APP_VERSION} is up to date`);
-          }
-        } catch {
-          showToast('Offline — using cached version');
-        }
+      showToast('Checking for updates…');
+      const found = await checkForAppUpdate({ userInitiated: true });
+      if (found) {
+        showToast('✨ New update ready — click "Update Now" at the top!');
+      } else if (!navigator.onLine) {
+        showToast('Offline — using cached version');
       } else {
-        showToast(`Nitya Sadhana v${APP_VERSION} is up to date`);
+        showToast(`✓ Nitya Sadhana v${APP_VERSION} is up to date`);
       }
     };
 
@@ -3251,10 +3254,99 @@
     if (state.prefs.ambience) AudioEngine.startAmbience();
   }, { once: true });
 
+  function showUpdateAvailable(worker = null, versionLabel = '') {
+    if (worker) state.waitingWorker = worker;
+    if (versionLabel) state.remoteVersionAvailable = versionLabel;
+    if (updateHeaderBtn) updateHeaderBtn.hidden = false;
+    if (updateBanner) updateBanner.hidden = false;
+    if (updateBannerText) {
+      updateBannerText.textContent = versionLabel
+        ? `${t('updateBannerText')} (v${versionLabel})`
+        : t('updateBannerText');
+    }
+  }
+
+  async function applyAppUpdate() {
+    if (state.session.active && !confirm('An update is ready. Reload Nitya Sadhana now?')) return;
+    state.reloadingForUpdate = true;
+    showToast('Updating Nitya Sadhana…');
+    try {
+      if (state.waitingWorker) {
+        state.waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+        setTimeout(() => window.location.reload(), 1500);
+        return;
+      }
+      if (state.swRegistration) {
+        await state.swRegistration.update();
+        if (state.swRegistration.waiting) {
+          state.swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+          setTimeout(() => window.location.reload(), 1500);
+          return;
+        }
+      }
+      // Fallback: clear old caches and reload fresh from server
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+    } catch {}
+    window.location.reload();
+  }
+
+  function compareVersions(a, b) {
+    const pa = String(a || '0').split('.').map(Number);
+    const pb = String(b || '0').split('.').map(Number);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      const diff = (pa[i] || 0) - (pb[i] || 0);
+      if (diff !== 0) return diff;
+    }
+    return 0;
+  }
+
+  async function checkForAppUpdate({ userInitiated = false } = {}) {
+    if (!navigator.onLine) return false;
+    let found = false;
+    if (state.swRegistration) {
+      try {
+        await state.swRegistration.update();
+        if (state.swRegistration.waiting) {
+          showUpdateAvailable(state.swRegistration.waiting);
+          found = true;
+        } else if (state.swRegistration.installing) {
+          const worker = state.swRegistration.installing;
+          worker.addEventListener('statechange', () => {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+              showUpdateAvailable(worker);
+            }
+          });
+          found = true;
+        }
+      } catch {}
+    }
+    // Dual check against fresh client-package.json (catches CDN/SW edge cases)
+    try {
+      const res = await fetch(`./client-package.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (res && res.ok) {
+        const pkg = await res.json();
+        if (pkg && pkg.version && compareVersions(pkg.version, APP_VERSION) > 0) {
+          showUpdateAvailable(state.waitingWorker, pkg.version);
+          found = true;
+        }
+      }
+    } catch {}
+    if (userInitiated && found && updateBanner) updateBanner.hidden = false;
+    return found;
+  }
+
+  if (updateHeaderBtn) updateHeaderBtn.onclick = applyAppUpdate;
+  if (applyUpdateBtn) applyUpdateBtn.onclick = applyAppUpdate;
+  if (dismissUpdateBtn) dismissUpdateBtn.onclick = () => { if (updateBanner) updateBanner.hidden = true; };
+
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       if (state.session.active) acquireWakeLock();
       checkChallengeReminders();
+      checkForAppUpdate();
     }
   });
 
@@ -3273,11 +3365,14 @@
 
   function updateOnlineStatus() {
     offlineState.hidden = navigator.onLine;
-    offlineState.textContent = 'Offline • Ready';
+    offlineState.textContent = t('offlineReady');
     const badge = document.getElementById('setOnlineBadge');
     if (badge) badge.textContent = navigator.onLine ? 'Online' : 'Offline';
   }
-  window.addEventListener('online', updateOnlineStatus);
+  window.addEventListener('online', () => {
+    updateOnlineStatus();
+    checkForAppUpdate();
+  });
   window.addEventListener('offline', updateOnlineStatus);
 
   window.addEventListener('beforeunload', e => {
@@ -3288,9 +3383,32 @@
   });
 
   if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (state.reloadingForUpdate) {
+        window.location.reload();
+      } else if (!state.session.active) {
+        showUpdateAvailable(null);
+      }
+    });
+
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js')
-        .then(reg => { state.swRegistration = reg; })
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+        .then(reg => {
+          state.swRegistration = reg;
+          if (reg.waiting) showUpdateAvailable(reg.waiting);
+          reg.addEventListener('updatefound', () => {
+            const newWorker = reg.installing;
+            if (!newWorker) return;
+            newWorker.addEventListener('statechange', () => {
+              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                showUpdateAvailable(newWorker);
+              }
+            });
+          });
+          // Periodically check for updates every 15 minutes
+          setInterval(() => checkForAppUpdate(), 15 * 60 * 1000);
+          setTimeout(() => checkForAppUpdate(), 3500);
+        })
         .catch(() => {});
     });
   }

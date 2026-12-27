@@ -1,6 +1,6 @@
 /* Nitya Sadhana — Core Configuration, Mantras & Duration Estimator */
 window.NityaConfig = (() => {
-  const APP_VERSION = '2.3.0';
+  const APP_VERSION = '2.3.1';
 
   const MODES = {
     quick: [3, 3, 1, 1],

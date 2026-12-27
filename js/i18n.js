@@ -19,6 +19,9 @@ window.NityaI18n = (() => {
       navHistory: 'History',
       navSettings: 'Settings',
       installBtn: 'Install',
+      updateHeaderBtn: 'Update',
+      updateBannerText: '✨ A new version of Nitya Sadhana is ready!',
+      updateNowBtn: 'Update Now',
       offlineReady: 'Offline • Ready',
       miniReturn: 'Return',
       // Greetings
@@ -184,6 +187,9 @@ window.NityaI18n = (() => {
       navHistory: 'इतिहास',
       navSettings: 'सेटिंग्स',
       installBtn: 'इंस्टॉल',
+      updateHeaderBtn: 'अपडेट',
+      updateBannerText: '✨ नित्य साधना का नया अपडेट उपलब्ध है!',
+      updateNowBtn: 'अभी अपडेट करें',
       offlineReady: 'ऑफ़लाइन • तैयार',
       miniReturn: 'वापस',
       // Greetings
@@ -349,6 +355,9 @@ window.NityaI18n = (() => {
       navHistory: 'History',
       navSettings: 'Settings',
       installBtn: 'Install',
+      updateHeaderBtn: 'Update',
+      updateBannerText: '✨ Nitya Sadhana ka naya update aa gaya hai!',
+      updateNowBtn: 'Abhi Update Karein',
       offlineReady: 'Offline • Ready',
       miniReturn: 'Wapas',
       // Greetings

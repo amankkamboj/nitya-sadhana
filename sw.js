@@ -1,4 +1,4 @@
-const CACHE = 'nitya-sadhana-v2.3.0';
+const CACHE = 'nitya-sadhana-v2.3.1';
 const ASSETS = [
   './',
   './index.html',
@@ -31,8 +31,13 @@ self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
       .then(c => c.addAll(ASSETS))
-      .then(() => self.skipWaiting())
   );
+});
+
+self.addEventListener('message', e => {
+  if (e.data && e.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', e => {

@@ -31,6 +31,10 @@
 
       <div class="header-actions">
         <span class="offline-pill" id="offlineState" hidden>Offline</span>
+        <button type="button" class="header-update-btn" id="updateHeaderBtn" hidden title="Update Nitya Sadhana">
+          <span>✨</span>
+          <span data-i18n="updateHeaderBtn">Update</span>
+        </button>
         <button type="button" class="header-lang-btn" id="headerLangBtn" title="Switch language (English / हिन्दी / Hinglish)" aria-label="Switch language">EN</button>
         <button type="button" class="header-pill-btn" id="installHeaderBtn" hidden title="Install Nitya Sadhana">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
@@ -48,6 +52,15 @@
         </button>
       </div>
     </header>
+
+    <!-- Live PWA Update Available Bar -->
+    <div class="update-banner" id="updateBanner" hidden role="status" aria-live="polite">
+      <span class="update-banner-text" id="updateBannerText" data-i18n="updateBannerText">✨ A new version of Nitya Sadhana is ready!</span>
+      <div class="update-banner-actions">
+        <button type="button" class="gold-cta-btn update-now-btn" id="applyUpdateBtn" data-i18n="updateNowBtn">Update Now</button>
+        <button type="button" class="banner-dismiss-btn" id="dismissUpdateBtn" aria-label="Dismiss update banner">✕</button>
+      </div>
+    </div>
 
     <!-- Desktop Sidebar + Main Workspace -->
     <div class="app-body">
@@ -1082,7 +1095,7 @@
           <div class="setting-row">
             <div class="setting-label">
               <strong>Version &amp; Updates</strong>
-              <span id="setAppVersion">Nitya Sadhana v2.3.0</span>
+              <span id="setAppVersion">Nitya Sadhana v2.3.1</span>
             </div>
             <button type="button" class="ghost-btn small-btn" id="checkUpdateBtn">Check Update</button>
           </div>
