@@ -2,6 +2,8 @@
 window.NityaStorage = (() => {
   const { MODES, MANTRAS, DEFAULT_PREFS } = window.NityaConfig;
   const Library = window.NityaLibrary;
+  const I18n = window.NityaI18n;
+  const Challenges = window.NityaChallenges;
 
   const IDB_NAME = 'SadhanaPersistentDB';
   const IDB_VERSION = 2;
@@ -166,11 +168,13 @@ window.NityaStorage = (() => {
     const auto = typeof p.auto === 'boolean' ? p.auto : (legacyAuto === 'on');
     const ambience = typeof p.ambience === 'boolean' ? p.ambience : (legacyAmb !== 'off');
 
+    const lang = I18n ? I18n.normalizeLang(p.language) : (p.language === 'hi' || p.language === 'hi-sa' ? 'hi' : (p.language === 'hinglish' ? 'hinglish' : 'en'));
+
     return {
       mode,
       auto,
       ambience,
-      language: p.language === 'hi-sa' ? 'hi-sa' : 'en-sa',
+      language: lang,
       personalizedGreeting: typeof p.personalizedGreeting === 'boolean' ? p.personalizedGreeting : DEFAULT_PREFS.personalizedGreeting,
       chantSpeed: typeof p.chantSpeed === 'number' ? Math.min(1, Math.max(0.5, p.chantSpeed)) : DEFAULT_PREFS.chantSpeed,
       repIntervalMs: typeof p.repIntervalMs === 'number' ? Math.min(3000, Math.max(150, p.repIntervalMs)) : DEFAULT_PREFS.repIntervalMs,
@@ -294,18 +298,24 @@ window.NityaStorage = (() => {
         }))
       : [];
 
+    const todayKey = dateKey();
+    const challenges = Array.isArray(raw.challenges) && Challenges
+      ? raw.challenges.map(ch => Challenges.sanitizeChallenge(ch, todayKey)).filter(Boolean)
+      : [];
+
     const data = {
-      schemaVersion: 3,
+      schemaVersion: 4,
       user: {
         name: userName,
         loggedIn: Boolean(userName),
-        firstVisitDate: rawUser.firstVisitDate || (userName ? dateKey() : null),
+        firstVisitDate: rawUser.firstVisitDate || (userName ? todayKey : null),
         createdAt: rawUser.createdAt || (userName ? nowIso : null),
         updatedAt: rawUser.updatedAt || (userName ? nowIso : null),
         preferences: normalizePrefs(rawUser.preferences),
       },
       customMantras,
       activeSequence,
+      challenges,
       totalPrayers: typeof raw.totalPrayers === 'number' ? raw.totalPrayers : 0,
       totalChants: typeof raw.totalChants === 'number' ? raw.totalChants : 0,
       prayerCounts: defaultPrayerCounts(),
@@ -486,7 +496,7 @@ window.NityaStorage = (() => {
 
   function validateImportedJson(parsed) {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
-    const hasKnownKey = 'user' in parsed || 'history' in parsed || 'totalPrayers' in parsed || 'prayerCounts' in parsed || 'days' in parsed || 'customMantras' in parsed || 'activeSequence' in parsed;
+    const hasKnownKey = 'user' in parsed || 'history' in parsed || 'totalPrayers' in parsed || 'prayerCounts' in parsed || 'days' in parsed || 'customMantras' in parsed || 'activeSequence' in parsed || 'challenges' in parsed;
     return hasKnownKey;
   }
 

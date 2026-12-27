@@ -1,10 +1,13 @@
 /* Nitya Sadhana — Main Application Controller */
 (() => {
   const { APP_VERSION, MODES, MANTRAS, SANKALPA_VOICE, DEFAULT_PREFS, estimateModeMinutes } = window.NityaConfig;
+  const I18n = window.NityaI18n;
+  const Challenges = window.NityaChallenges;
   const Library = window.NityaLibrary;
   const AI = window.NityaAI;
   const Storage = window.NityaStorage;
   const AudioEngine = window.NityaAudio;
+  const t = (key, vars) => I18n.t(key, vars);
 
   // DOM Shell References
   const screenEl = document.getElementById('screen');
@@ -12,6 +15,7 @@
   const soundBtn = document.getElementById('soundBtn');
   const fullscreenBtn = document.getElementById('fullscreenBtn');
   const headerSettingsBtn = document.getElementById('headerSettingsBtn');
+  const headerLangBtn = document.getElementById('headerLangBtn');
   const installHeaderBtn = document.getElementById('installHeaderBtn');
   const offlineState = document.getElementById('offlineState');
   const sidebarProfileBtn = document.getElementById('sidebarProfileBtn');
@@ -19,6 +23,8 @@
   const sidebarUserSince = document.getElementById('sidebarUserSince');
   const sidebarLiveDot = document.getElementById('sidebarLiveDot');
   const mobileLiveDot = document.getElementById('mobileLiveDot');
+  const sidebarChallengeDot = document.getElementById('sidebarChallengeDot');
+  const mobileChallengeDot = document.getElementById('mobileChallengeDot');
   const miniPlayer = document.getElementById('miniPlayer');
   const miniPlayerReturn = document.getElementById('miniPlayerReturn');
   const miniPlayerSymbol = document.getElementById('miniPlayerSymbol');
@@ -37,13 +43,15 @@
   const dismissInstallSheetBtn = document.getElementById('dismissInstallSheetBtn');
 
   const state = {
-    view: 'home', // 'login' | 'home' | 'practice' | 'mantras' | 'history' | 'settings'
+    view: 'home', // 'login' | 'home' | 'practice' | 'challenges' | 'mantras' | 'history' | 'settings'
     prefs: { ...DEFAULT_PREFS },
     // Active Practice Session State
     session: {
       active: false,
       mode: 'daily',
       mantras: [],
+      challengeId: null,
+      customSankalpa: '',
       phase: 'idle', // 'idle' | 'prep' | 'mantra' | 'sankalpa' | 'meditation' | 'complete'
       stage: 0,
       counts: [],
@@ -58,6 +66,11 @@
       autoRunId: 0,
       autoTimer: null,
       prepTimer: null,
+    },
+    challengesUI: {
+      subtab: 'active', // 'active' | 'explore' | 'create'
+      selectedMantraKeys: ['ganesh', 'lakshmi', 'kubera-mantra'],
+      reminderDismissedDate: null,
     },
     mantrasUI: {
       subtab: 'discover', // 'discover' | 'sequence' | 'create'
@@ -156,21 +169,43 @@
 
   function getGreeting(name) {
     const hr = new Date().getHours();
-    const isHi = state.prefs.language === 'hi-sa';
-    let part = 'Good Morning';
-    if (isHi) {
-      if (hr >= 4 && hr < 12) part = 'शुभ प्रभात';
-      else if (hr >= 12 && hr < 17) part = 'शुभ दोपहर';
-      else if (hr >= 17 && hr < 21) part = 'शुभ संध्या';
-      else part = 'शुभ रात्रि';
-    } else {
-      if (hr >= 4 && hr < 12) part = 'Good Morning';
-      else if (hr >= 12 && hr < 17) part = 'Good Afternoon';
-      else if (hr >= 17 && hr < 21) part = 'Good Evening';
-      else part = 'Good Night';
-    }
+    let key = 'greetMorning';
+    if (hr >= 4 && hr < 12) key = 'greetMorning';
+    else if (hr >= 12 && hr < 17) key = 'greetAfternoon';
+    else if (hr >= 17 && hr < 21) key = 'greetEvening';
+    else key = 'greetNight';
+    const part = t(key);
     if (!state.prefs.personalizedGreeting || !name) return part;
     return `${part}, ${name}`;
+  }
+
+  function applyShellTranslations() {
+    I18n.setLang(state.prefs.language);
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const k = el.getAttribute('data-i18n');
+      if (k) el.textContent = t(k);
+    });
+    if (headerLangBtn) {
+      const meta = I18n.LANG_META[I18n.getLang()] || I18n.LANG_META.en;
+      headerLangBtn.textContent = meta.short;
+      headerLangBtn.title = `${meta.label} — tap to switch`;
+    }
+    if (miniOpenPracticeBtn) miniOpenPracticeBtn.textContent = t('miniReturn');
+  }
+
+  function switchLanguageLive(newLang) {
+    const normalized = I18n.normalizeLang(newLang);
+    savePrefs({ language: normalized });
+    applyShellTranslations();
+    const meta = I18n.LANG_META[normalized] || I18n.LANG_META.en;
+    showToast(`✓ ${meta.label}`);
+    // Re-render current view so all strings update immediately
+    if (state.view === 'home') renderHome();
+    else if (state.view === 'challenges') renderChallengesView();
+    else if (state.view === 'mantras') renderMantrasStudio();
+    else if (state.view === 'history') renderHistory();
+    else if (state.view === 'settings') renderSettings();
+    else if (state.view === 'login') renderLogin({ isEdit: Boolean(Storage.getHistory().user.name) });
   }
 
   function savePrefs(patch = {}, { silent = false } = {}) {
@@ -184,6 +219,7 @@
 
   function applyAppPreferences() {
     AudioEngine.applySettings(state.prefs);
+    applyShellTranslations();
     document.body.classList.toggle('no-animations', !state.prefs.animations);
     syncHeaderAudioIcon();
     const bgEl = document.getElementById('mantraDeityBg');
@@ -222,12 +258,20 @@
     }
   }
 
+  function syncChallengeDots(data = Storage.getHistory()) {
+    const today = Storage.dateKey();
+    const hasPending = (data.challenges || []).some(ch => ch.status === 'active' && !(ch.completedDates || []).includes(today));
+    if (sidebarChallengeDot) sidebarChallengeDot.hidden = !hasPending;
+    if (mobileChallengeDot) mobileChallengeDot.hidden = !hasPending;
+  }
+
   function syncNavActive(view) {
     document.querySelectorAll('.nav-item, .bottom-nav-item').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.nav === view);
     });
     if (sidebarLiveDot) sidebarLiveDot.hidden = !state.session.active;
     if (mobileLiveDot) mobileLiveDot.hidden = !state.session.active;
+    syncChallengeDots();
   }
 
   function syncInstallUI() {
@@ -305,6 +349,8 @@
       } else {
         startNewSession();
       }
+    } else if (view === 'challenges') {
+      renderChallengesView(opts);
     } else if (view === 'mantras') {
       renderMantrasStudio(opts);
     } else if (view === 'history') {
@@ -331,12 +377,35 @@
     const importBtn = document.getElementById('importJsonLoginBtn');
 
     if (isEdit && currentName) {
-      document.getElementById('loginEyebrow').textContent = 'ॐ साधक परिचय • EDIT PROFILE';
-      document.getElementById('loginDesc').textContent = 'Update your name below. Your prayer history, streaks, and preferences remain safely preserved.';
-      document.getElementById('saveNameBtn').textContent = 'Update Name →';
+      document.getElementById('loginEyebrow').textContent = t('loginEditEyebrow');
+      document.getElementById('loginDesc').textContent = t('loginEditDesc');
+      document.getElementById('saveNameBtn').textContent = t('loginUpdateSubmit');
+      cancelBtn.textContent = t('cancel');
       cancelBtn.hidden = false;
       cancelBtn.onclick = () => navigate('home');
+    } else {
+      document.getElementById('loginEyebrow').textContent = t('loginEyebrow');
+      document.getElementById('loginDesc').textContent = t('loginDesc');
+      document.getElementById('saveNameBtn').textContent = t('loginSubmit');
     }
+    const nameLbl = document.getElementById('loginNameLabel');
+    if (nameLbl) nameLbl.textContent = t('loginNameLabel');
+    const langLbl = document.getElementById('loginLangLabel');
+    if (langLbl) langLbl.textContent = t('loginLangLabel');
+    err.textContent = t('loginNameError');
+    importBtn.textContent = t('loginRestore');
+
+    // Language selector buttons on Login
+    const langBtns = document.querySelectorAll('#loginLangChoices .lang-choice-btn');
+    const paintLangChoices = () => langBtns.forEach(b => b.classList.toggle('active', b.dataset.lang === state.prefs.language));
+    paintLangChoices();
+    langBtns.forEach(b => {
+      b.onclick = () => {
+        savePrefs({ language: b.dataset.lang }, { silent: true });
+        paintLangChoices();
+        renderLogin({ isEdit });
+      };
+    });
 
     input.value = currentName;
     setTimeout(() => input.focus(), 60);
@@ -401,6 +470,30 @@
     const todaySessions = (data.days[today] && data.days[today].prayers) || 0;
 
     document.getElementById('homeGreetingText').textContent = getGreeting(data.user.name);
+    const homeTitleEl = screenEl.querySelector('.home-title');
+    const homeTaglineEl = screenEl.querySelector('.home-tagline');
+    if (homeTitleEl) homeTitleEl.textContent = t('homeTitle');
+    if (homeTaglineEl) homeTaglineEl.textContent = t('homeTagline');
+    const modeNameMap = { daily: t('modeDaily'), quick: t('modeQuick'), deep: t('modeDeep') };
+    screenEl.querySelectorAll('.mode-card').forEach(c => {
+      const strong = c.querySelector('strong');
+      if (strong && modeNameMap[c.dataset.mode]) strong.textContent = modeNameMap[c.dataset.mode];
+    });
+    const guidedCopy = screenEl.querySelector('.guided-copy');
+    if (guidedCopy) {
+      guidedCopy.querySelector('strong').textContent = t('guidedTitle');
+      guidedCopy.querySelector('span').textContent = t('guidedDesc');
+    }
+    const statLabels = screenEl.querySelectorAll('.stats-text span');
+    if (statLabels[0]) statLabels[0].textContent = t('statStreak');
+    if (statLabels[1]) statLabels[1].textContent = t('statChants');
+    if (statLabels[2]) statLabels[2].textContent = t('statSessions');
+    if (statLabels[3]) statLabels[3].textContent = t('statToday');
+    const bannerCopy = screenEl.querySelector('.install-banner-copy');
+    if (bannerCopy) {
+      bannerCopy.querySelector('strong').textContent = t('installBannerTitle');
+      bannerCopy.querySelector('span').textContent = t('installBannerDesc');
+    }
     updateHomeDurationsIfVisible();
 
     if (state.recentCompletionGlow) {
@@ -425,7 +518,7 @@
         if (state.prefs.mode === card.dataset.mode) return;
         savePrefs({ mode: card.dataset.mode });
         paintModes();
-        showToast(`✓ ${card.querySelector('strong').textContent} mode selected`);
+        showToast(`✓ ${card.querySelector('strong').textContent} mode`);
       };
     });
 
@@ -436,11 +529,11 @@
 
     const syncHomeCta = () => {
       autoToggle.checked = Boolean(state.prefs.auto);
-      autoStateLabel.textContent = state.prefs.auto ? 'On' : 'Off';
+      autoStateLabel.textContent = state.prefs.auto ? t('on') : t('off');
       if (state.session.active) {
-        beginBtn.textContent = '▶ Resume Active Sadhana';
+        beginBtn.textContent = t('resumeSadhana');
       } else {
-        beginBtn.textContent = state.prefs.auto ? '▶ Begin Guided Sadhana' : 'Begin Manual Sadhana';
+        beginBtn.textContent = state.prefs.auto ? t('beginGuided') : t('beginManual');
       }
     };
     syncHomeCta();
@@ -448,7 +541,7 @@
     autoToggle.onchange = () => {
       savePrefs({ auto: autoToggle.checked });
       syncHomeCta();
-      showToast(`✓ Guided Auto Mode ${autoToggle.checked ? 'On' : 'Off'}`);
+      showToast(`✓ ${t('guidedTitle')}: ${autoToggle.checked ? t('on') : t('off')}`);
     };
 
     beginBtn.onclick = () => {
@@ -469,10 +562,17 @@
     const todayEl = document.getElementById('statToday');
     if (todayEl) todayEl.textContent = todaySessions;
 
+    // Active Challenge Card & Smart Reminder Banner on Home
+    paintHomeChallengeWidget(data);
+    paintHomeReminderBanner(data);
+
     // Mobile PWA Install Banner
     const homeInstallBtn = document.getElementById('homeInstallBtn');
     const dismissHomeInstallBtn = document.getElementById('dismissHomeInstallBtn');
-    if (homeInstallBtn) homeInstallBtn.onclick = triggerInstall;
+    if (homeInstallBtn) {
+      homeInstallBtn.textContent = t('installBtn');
+      homeInstallBtn.onclick = triggerInstall;
+    }
     if (dismissHomeInstallBtn) {
       dismissHomeInstallBtn.onclick = () => {
         state.installBannerDismissed = true;
@@ -480,6 +580,81 @@
       };
     }
     syncInstallUI();
+  }
+
+  function paintHomeReminderBanner(data = Storage.getHistory()) {
+    const banner = document.getElementById('homeReminderBanner');
+    if (!banner) return;
+    const today = Storage.dateKey();
+    if (state.challengesUI.reminderDismissedDate === today) {
+      banner.hidden = true;
+      return;
+    }
+    const due = (data.challenges || []).find(ch => Challenges.isReminderDue(ch, today));
+    if (!due) {
+      banner.hidden = true;
+      return;
+    }
+    const st = Challenges.getStats(due, today);
+    const title = Challenges.localizedField(due, 'title');
+    document.getElementById('homeReminderTitle').textContent = t('reminderDuePrefix');
+    document.getElementById('homeReminderDesc').textContent = t('reminderDueDesc', { title, day: st.currentDay, total: st.total });
+    banner.hidden = false;
+    document.getElementById('homeReminderStartBtn').onclick = () => startChallengeSession(due);
+    document.getElementById('homeReminderDismissBtn').onclick = () => {
+      state.challengesUI.reminderDismissedDate = today;
+      banner.hidden = true;
+    };
+  }
+
+  function paintHomeChallengeWidget(data = Storage.getHistory()) {
+    const card = document.getElementById('homeChallengeCard');
+    if (!card) return;
+    const today = Storage.dateKey();
+    const activeList = (data.challenges || []).filter(ch => ch.status === 'active');
+    if (!activeList.length) {
+      card.innerHTML = `
+        <div class="home-ch-top">
+          <div class="home-ch-left">
+            <span class="home-ch-icon" aria-hidden="true">🎯</span>
+            <div class="home-ch-copy">
+              <strong>${escapeHtml(t('homeChallengeEmptyTitle'))}</strong>
+              <span>${escapeHtml(t('homeChallengeEmptyDesc'))}</span>
+            </div>
+          </div>
+          <button type="button" class="secondary-btn small-btn" id="homeExploreChBtn">${escapeHtml(t('homeChallengeExploreBtn'))}</button>
+        </div>
+      `;
+      document.getElementById('homeExploreChBtn').onclick = () => navigate('challenges', { subtab: 'explore' });
+      return;
+    }
+
+    const primary = activeList.find(ch => !(ch.completedDates || []).includes(today)) || activeList[0];
+    const st = Challenges.getStats(primary, today);
+    const title = Challenges.localizedField(primary, 'title');
+    const timeLabel = Challenges.formatTime12h(primary.reminderTime);
+
+    card.innerHTML = `
+      <div class="home-ch-top">
+        <div class="home-ch-left">
+          <span class="home-ch-icon" aria-hidden="true">${escapeHtml(primary.icon || '🎯')}</span>
+          <div class="home-ch-copy">
+            <strong>${escapeHtml(title)}</strong>
+            <span>${escapeHtml(t('chDayProgress', { done: st.doneCount, total: st.total }))} • ${escapeHtml(t('chReminderAt', { time: timeLabel }))}</span>
+          </div>
+        </div>
+        <span class="status-badge">${escapeHtml(st.doneToday ? t('chTodayDone') : t('chTodayPending'))}</span>
+      </div>
+      <div class="home-ch-progress-track"><div class="home-ch-progress-fill" style="width:${st.pct}%"></div></div>
+      <div class="home-ch-actions">
+        <button type="button" class="${st.doneToday ? 'secondary-btn' : 'gold-cta-btn small-cta'} small-btn" id="homeStartChBtn">
+          ${escapeHtml(st.doneToday ? t('homeChallengeDoneToday') : t('homeChallengeStartToday'))}
+        </button>
+        <button type="button" class="ghost-btn small-btn" id="homeManageChBtn">${escapeHtml(t('homeChallengeViewAll'))} (${activeList.length})</button>
+      </div>
+    `;
+    document.getElementById('homeStartChBtn').onclick = () => startChallengeSession(primary);
+    document.getElementById('homeManageChBtn').onclick = () => navigate('challenges', { subtab: 'active' });
   }
 
   /* =====================================================
@@ -496,13 +671,16 @@
     AudioEngine.stopCurrentAudio();
   }
 
-  function startNewSession() {
+  function startNewSession({ overrideMantras = null, overrideMode = null, challengeId = null, customSankalpa = '' } = {}) {
     cancelSessionTimers();
-    const mantras = getActiveMantras();
+    const mantras = (Array.isArray(overrideMantras) && overrideMantras.length) ? overrideMantras : getActiveMantras();
+    const sessionMode = (overrideMode && MODES[overrideMode]) ? overrideMode : state.prefs.mode;
     state.session = {
       active: true,
-      mode: state.prefs.mode,
+      mode: sessionMode,
       mantras,
+      challengeId,
+      customSankalpa,
       phase: 'prep',
       stage: 0,
       counts: mantras.map(() => 0),
@@ -523,6 +701,32 @@
     syncNavActive('practice');
     renderPrepPhase();
     syncMiniPlayer();
+  }
+
+  function startChallengeSession(challenge) {
+    if (!challenge) return;
+    const data = Storage.getHistory();
+    const mantras = (challenge.mantraKeys || [])
+      .map((k, idx) => {
+        const base = Storage.resolveMantraByKey(k, data);
+        if (!base) return null;
+        const rawPill = String(base.pill || base.deity || 'Mantra').replace(/^Step\s+\d+\s*[•·-]\s*/i, '');
+        return {
+          ...base,
+          pill: `Step ${idx + 1} • ${rawPill}`,
+          counts: { ...(base.defaultCounts || { quick: 3, daily: 11, deep: 21 }) },
+        };
+      })
+      .filter(Boolean);
+    AudioEngine.ensureAudioCtx();
+    if (state.prefs.ambience) AudioEngine.startAmbience();
+    AudioEngine.bell();
+    startNewSession({
+      overrideMantras: mantras.length ? mantras : null,
+      overrideMode: challenge.mode || state.prefs.mode,
+      challengeId: challenge.id,
+      customSankalpa: Challenges.localizedField(challenge, 'sankalpa'),
+    });
   }
 
   function endActiveSession({ confirmFirst = true } = {}) {
@@ -553,9 +757,19 @@
     if (state.view === 'practice') {
       if (screenEl) screenEl.scrollTop = 0;
       screenEl.replaceChildren(cloneTemplate('prepTemplate'));
+      const eyebrow = screenEl.querySelector('.prep-card .eyebrow');
+      const h2 = screenEl.querySelector('.prep-card h2');
+      const rows = screenEl.querySelectorAll('.prep-row span:last-child');
+      if (eyebrow) eyebrow.textContent = t('prepEyebrow');
+      if (h2) h2.textContent = t('prepTitle');
+      if (rows[0]) rows[0].textContent = t('prep1');
+      if (rows[1]) rows[1].textContent = t('prep2');
+      if (rows[2]) rows[2].textContent = t('prep3');
       const firstM = getSessionMantras()[0];
       const startBtn = document.getElementById('startChantingBtn');
       if (startBtn && firstM) startBtn.textContent = `Begin ${firstM.title} →`;
+      const cancelBtn = document.getElementById('cancelPrepBtn');
+      if (cancelBtn) cancelBtn.textContent = t('prepReturnHome');
       startBtn.onclick = () => {
         clearTimeout(state.session.prepTimer);
         AudioEngine.ensureAudioCtx();
@@ -1039,15 +1253,42 @@
   function renderSankalpaPhase({ autoStart = true } = {}) {
     if (screenEl) screenEl.scrollTop = 0;
     screenEl.replaceChildren(cloneTemplate('sankalpaTemplate'));
+    const pillEl = screenEl.querySelector('.stage-pill');
+    const headEl = screenEl.querySelector('.sankalpa-card h2');
+    const quoteEl = document.getElementById('sankalpaBlockquote');
+    if (pillEl) pillEl.textContent = t('sankalpaStep');
+    if (headEl) headEl.textContent = t('sankalpaHeading');
+
+    const lang = I18n.getLang();
+    if (quoteEl) {
+      if (state.session.customSankalpa) {
+        quoteEl.textContent = state.session.customSankalpa;
+      } else if (lang === 'hinglish') {
+        quoteEl.innerHTML = SANKALPA_VOICE.translit.split('. ').map(s => escapeHtml(s)).join('.<br><br>');
+      } else if (lang === 'en') {
+        quoteEl.innerHTML = `${SANKALPA_VOICE.text.split('। ').map(s => escapeHtml(s)).join('।<br>')}<br><br><span style="font-family:var(--font-ui);font-size:0.9rem;color:var(--text-secondary)">${escapeHtml(SANKALPA_VOICE.english)}</span>`;
+      }
+    }
+
     const sec = state.prefs.meditationSeconds || 30;
-    document.getElementById('meditateBtn').textContent = `Begin ${sec}-Second Silence →`;
+    document.getElementById('meditateBtn').textContent = lang === 'hi'
+      ? `${sec} सेकंड मौन ध्यान आरम्भ करें →`
+      : lang === 'hinglish'
+        ? `${sec}-Second Maun Dhyan Shuru Karein →`
+        : `Begin ${sec}-Second Silence →`;
     document.getElementById('meditateBtn').onclick = () => {
       AudioEngine.stopCurrentAudio();
       AudioEngine.bell();
       enterMeditation();
     };
-    document.getElementById('sankalpaListenBtn').onclick = () => {
-      AudioEngine.speakAsync(SANKALPA_VOICE.text, { audioUrl: SANKALPA_VOICE.audio, translit: SANKALPA_VOICE.translit });
+    const listenBtn = document.getElementById('sankalpaListenBtn');
+    listenBtn.textContent = t('sankalpaListen');
+    listenBtn.onclick = () => {
+      if (state.session.customSankalpa) {
+        AudioEngine.speakAsync(state.session.customSankalpa, { translit: state.session.customSankalpa });
+      } else {
+        AudioEngine.speakAsync(SANKALPA_VOICE.text, { audioUrl: SANKALPA_VOICE.audio, translit: SANKALPA_VOICE.translit });
+      }
     };
     if (autoStart && state.session.auto && !state.session.paused) {
       runAutoSankalpa();
@@ -1103,11 +1344,21 @@
   function renderMeditationPhase() {
     if (screenEl) screenEl.scrollTop = 0;
     screenEl.replaceChildren(cloneTemplate('meditationTemplate'));
+    const pill = screenEl.querySelector('.meditation-card .stage-pill');
+    const h2 = screenEl.querySelector('.meditation-card h2');
+    const sub = screenEl.querySelector('.meditation-sub');
+    const sm = screenEl.querySelector('.meditation-card small');
+    if (pill) pill.textContent = t('meditationStep');
+    if (h2) h2.textContent = t('meditationTitle');
+    if (sub) sub.textContent = t('meditationSub');
+    if (sm) sm.textContent = t('meditationSecsLeft');
     document.getElementById('meditationTime').textContent = state.session.meditationRemaining;
     const pauseBtn = document.getElementById('pauseMeditationBtn');
-    pauseBtn.textContent = state.session.meditationPaused ? '▶ Resume' : '⏸ Pause';
+    pauseBtn.textContent = state.session.meditationPaused ? t('meditationResume') : t('meditationPause');
     pauseBtn.onclick = () => togglePlayPause();
-    document.getElementById('skipMeditation').onclick = () => {
+    const skipBtn = document.getElementById('skipMeditation');
+    skipBtn.textContent = t('meditationSkip');
+    skipBtn.onclick = () => {
       clearInterval(state.session.meditationTimer);
       AudioEngine.bell();
       enterComplete();
@@ -1171,7 +1422,29 @@
     };
     data.history.unshift(entry);
     if (data.history.length > 365) data.history.length = 365;
+
+    // Automatically check off today on active Life Challenges!
+    const checkedChallenges = [];
+    (data.challenges || []).forEach(ch => {
+      if (ch.status !== 'active') return;
+      if (!state.session.challengeId || state.session.challengeId === ch.id) {
+        const res = Challenges.markDayComplete(ch, today);
+        if (res.changed) checkedChallenges.push({ ch, justFinished: res.justFinished });
+      }
+    });
+
     const saved = Storage.saveHistory(data);
+    syncChallengeDots(saved);
+    if (checkedChallenges.length) {
+      const finished = checkedChallenges.find(x => x.justFinished);
+      if (finished) {
+        showToast(`🏆 Challenge Complete: ${Challenges.localizedField(finished.ch, 'title')}!`);
+      } else {
+        const first = checkedChallenges[0].ch;
+        const st = Challenges.getStats(first, today);
+        showToast(`✓ ${Challenges.localizedField(first, 'title')} — ${t('chDayProgress', { done: st.doneCount, total: st.total })}`);
+      }
+    }
     return { data: saved, entry };
   }
 
@@ -1188,6 +1461,12 @@
     if (screenEl) screenEl.scrollTop = 0;
 
     screenEl.replaceChildren(cloneTemplate('completeTemplate'));
+    const cEyebrow = screenEl.querySelector('.complete-card .eyebrow');
+    const cHead = screenEl.querySelector('.complete-heading');
+    const cBless = screenEl.querySelector('.complete-blessing');
+    if (cEyebrow) cEyebrow.textContent = t('completeEyebrow');
+    if (cHead) cHead.textContent = t('completeHeading');
+    if (cBless) cBless.textContent = t('completeBlessing');
     const todayCount = (data.days[Storage.dateKey()] && data.days[Storage.dateKey()].prayers) || 1;
     const mins = Math.floor((entry.durationSec || 60) / 60);
     const secs = (entry.durationSec || 0) % 60;
@@ -1195,17 +1474,474 @@
 
     document.getElementById('completeMetricsGrid').innerHTML = `
       <div class="complete-metric"><strong>${entry.mode[0].toUpperCase() + entry.mode.slice(1)}</strong><span>Mode</span></div>
-      <div class="complete-metric"><strong>${entry.totalChants}</strong><span>Chants</span></div>
+      <div class="complete-metric"><strong>${entry.totalChants}</strong><span>${escapeHtml(t('statChants'))}</span></div>
       <div class="complete-metric"><strong>${durLabel}</strong><span>Duration</span></div>
-      <div class="complete-metric"><strong>${todayCount}</strong><span>Today</span></div>
+      <div class="complete-metric"><strong>${todayCount}</strong><span>${escapeHtml(t('statToday'))}</span></div>
     `;
 
-    document.getElementById('workBtn').onclick = () => {
+    const workBtn = document.getElementById('workBtn');
+    workBtn.textContent = t('startWorkday');
+    workBtn.onclick = () => {
       AudioEngine.bell();
-      showToast(`ॐ Work with clarity and purpose, ${data.user.name || 'Sadhak'}`);
+      showToast(`ॐ ${data.user.name || 'Sadhak'}`);
       navigate('home');
     };
-    document.getElementById('returnHomeBtn').onclick = () => navigate('home');
+    const retHomeBtn = document.getElementById('returnHomeBtn');
+    retHomeBtn.textContent = t('returnHome');
+    retHomeBtn.onclick = () => navigate('home');
+  }
+
+  /* =====================================================
+     3A. LIFE CHALLENGES (SANKALPA / ANUSHTHAN) & REMINDERS
+  ===================================================== */
+  async function requestNotificationPermission() {
+    if (!('Notification' in window)) {
+      showToast('Browser notifications not supported here — use Calendar Alarm (.ics)');
+      return 'unsupported';
+    }
+    if (Notification.permission === 'granted') return 'granted';
+    if (Notification.permission === 'denied') {
+      showToast('Notifications blocked in browser settings — use Calendar Alarm (.ics)');
+      return 'denied';
+    }
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') showToast('✓ Daily browser reminders enabled');
+      else showToast('You can still use Calendar Alarm (.ics) for phone alerts');
+      return perm;
+    } catch {
+      return 'denied';
+    }
+  }
+
+  async function fireChallengeNotification(challenge, { isTest = false } = {}) {
+    const title = Challenges.localizedField(challenge, 'title');
+    const st = Challenges.getStats(challenge, Storage.dateKey());
+    const body = isTest
+      ? `${t('chDayProgress', { done: st.doneCount, total: st.total })} • ${Challenges.localizedField(challenge, 'sankalpa') || t('reminderDuePrefix')}`
+      : t('reminderDueDesc', { title, day: st.currentDay, total: st.total });
+    if (!('Notification' in window) || Notification.permission !== 'granted') {
+      showToast(`🔔 ${title} — ${t('chReminderAt', { time: Challenges.formatTime12h(challenge.reminderTime) })}`);
+      return false;
+    }
+    try {
+      if (state.swRegistration && state.swRegistration.showNotification) {
+        await state.swRegistration.showNotification(`ॐ ${title}`, {
+          body,
+          icon: './icons/icon-192.png',
+          badge: './icons/icon-192.png',
+          tag: `sadhana-${challenge.id}`,
+        });
+      } else {
+        new Notification(`ॐ ${title}`, { body, icon: './icons/icon-192.png' });
+      }
+      return true;
+    } catch {
+      showToast(`🔔 ${title}`);
+      return false;
+    }
+  }
+
+  function downloadChallengeCalendarIcs(challenge) {
+    const ics = Challenges.generateCalendarIcs(challenge, I18n.getLang());
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const slug = String(challenge.title || 'challenge').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sadhana';
+    a.href = url;
+    a.download = `nitya-sadhana-${slug}-alarm.ics`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showToast('📅 Calendar alarm downloaded — open it to add daily phone reminders');
+  }
+
+  function checkChallengeReminders() {
+    const data = Storage.getHistory();
+    const today = Storage.dateKey();
+    let dirty = false;
+    (data.challenges || []).forEach(ch => {
+      if (Challenges.isReminderDue(ch, today) && ch.lastNotifiedDate !== today) {
+        ch.lastNotifiedDate = today;
+        dirty = true;
+        if ('Notification' in window && Notification.permission === 'granted') {
+          fireChallengeNotification(ch, { isTest: false });
+        }
+      }
+    });
+    if (dirty) Storage.saveHistory(data);
+    syncChallengeDots(data);
+    if (state.view === 'home') paintHomeReminderBanner(data);
+  }
+
+  function renderChallengesView(opts = {}) {
+    if (opts && opts.subtab) state.challengesUI.subtab = opts.subtab;
+    screenEl.replaceChildren(cloneTemplate('challengesTemplate'));
+
+    document.getElementById('chPageTitle').textContent = t('chPageTitle');
+    document.getElementById('chPageDesc').textContent = t('chPageDesc');
+    document.getElementById('chTabActiveLbl').textContent = t('chTabActive');
+    document.getElementById('chTabExploreLbl').textContent = t('chTabExplore');
+    document.getElementById('chTabCreateLbl').textContent = t('chTabCreate');
+    document.getElementById('chCompletedHeading').textContent = t('chCompletedSection');
+    document.getElementById('chCustomHeading').textContent = t('chCustomHeading');
+    document.getElementById('chAiMatchBtn').textContent = t('chAiMatchBtn');
+    document.getElementById('chSituationLabel').textContent = t('chSituationLabel');
+    document.getElementById('chTitleInput').placeholder = t('chSituationPlaceholder');
+    document.getElementById('chDurationLabel').textContent = t('chDurationLabel');
+    document.getElementById('chTimeLabel').textContent = t('chTimeLabel');
+    document.getElementById('chModeLabel').textContent = t('chModeLabel');
+    document.getElementById('chSankalpaLabel').textContent = t('chSankalpaLabel');
+    document.getElementById('chSankalpaInput').placeholder = t('chSankalpaPlaceholder');
+    document.getElementById('chMantrasLabel').textContent = t('chMantrasLabel');
+    document.getElementById('chCreateSubmitBtn').textContent = t('chCreateSubmit');
+
+    const subBtns = document.querySelectorAll('#challengeSubtabs .subtab-btn');
+    const panels = {
+      active: document.getElementById('chSubActive'),
+      explore: document.getElementById('chSubExplore'),
+      create: document.getElementById('chSubCreate'),
+    };
+
+    const syncActiveBadge = () => {
+      const data = Storage.getHistory();
+      const cnt = (data.challenges || []).filter(c => c.status === 'active').length;
+      const badge = document.getElementById('chActiveBadge');
+      if (badge) badge.textContent = cnt;
+    };
+
+    const switchTab = tab => {
+      state.challengesUI.subtab = tab;
+      subBtns.forEach(b => {
+        const active = b.dataset.chtab === tab;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      Object.entries(panels).forEach(([k, el]) => { if (el) el.hidden = k !== tab; });
+      syncActiveBadge();
+      if (tab === 'active') paintActiveChallenges();
+      else if (tab === 'explore') paintChallengeTemplates();
+      else if (tab === 'create') paintCustomChallengeForm();
+    };
+
+    subBtns.forEach(b => { b.onclick = () => switchTab(b.dataset.chtab); });
+
+    function paintActiveChallenges() {
+      const data = Storage.getHistory();
+      const today = Storage.dateKey();
+      const active = (data.challenges || []).filter(c => c.status === 'active');
+      const completed = (data.challenges || []).filter(c => c.status === 'completed');
+      const listEl = document.getElementById('activeChallengesList');
+      const compWrap = document.getElementById('completedChallengesWrap');
+      const compList = document.getElementById('completedChallengesList');
+
+      if (!active.length) {
+        listEl.innerHTML = `
+          <div class="card ch-empty-card">
+            <div style="font-size:2rem">🎯</div>
+            <h3>${escapeHtml(t('chNoActiveTitle'))}</h3>
+            <p>${escapeHtml(t('chNoActiveDesc'))}</p>
+            <div class="setting-btn-row" style="justify-content:center">
+              <button type="button" class="gold-cta-btn small-cta" id="emptyExploreChBtn">${escapeHtml(t('chBrowseBtn'))}</button>
+              <button type="button" class="secondary-btn small-btn" id="emptyCreateChBtn">${escapeHtml(t('chCreateOwnBtn'))}</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('emptyExploreChBtn').onclick = () => switchTab('explore');
+        document.getElementById('emptyCreateChBtn').onclick = () => switchTab('create');
+      } else {
+        const notifGranted = ('Notification' in window) && Notification.permission === 'granted';
+        listEl.innerHTML = active.map(ch => {
+          const st = Challenges.getStats(ch, today);
+          const title = Challenges.localizedField(ch, 'title');
+          const situation = Challenges.localizedField(ch, 'situation');
+          const sankalpa = Challenges.localizedField(ch, 'sankalpa');
+          const visibleDots = Math.min(ch.durationDays, 21);
+          const dotsHtml = Array.from({ length: visibleDots }, (_, i) => {
+            const cls = i < st.doneCount ? 'ch-dot done' : (i === st.doneCount ? 'ch-dot current' : 'ch-dot');
+            return `<span class="${cls}">${i < st.doneCount ? '✓' : (i + 1)}</span>`;
+          }).join('') + (ch.durationDays > 21 ? `<span class="ch-dot">+${ch.durationDays - 21}</span>` : '');
+
+          const mantraTags = (ch.mantraKeys || []).map(k => {
+            const m = Storage.resolveMantraByKey(k, data);
+            return `<span class="ch-mantra-tag">${escapeHtml(m ? m.title : k)}</span>`;
+          }).join('');
+
+          return `
+            <article class="ch-card">
+              <div class="ch-card-head">
+                <div>
+                  ${situation ? `<span class="ch-situation-pill">${escapeHtml(ch.icon || '🎯')} ${escapeHtml(situation)}</span>` : ''}
+                  <h3>${escapeHtml(title)}</h3>
+                  <span class="panel-sub">${escapeHtml(t('chDayProgress', { done: st.doneCount, total: st.total }))} (${st.pct}%)</span>
+                </div>
+                <span class="status-badge">${escapeHtml(st.doneToday ? t('chTodayDone') : t('chTodayPending'))}</span>
+              </div>
+              <div class="home-ch-progress-track"><div class="home-ch-progress-fill" style="width:${st.pct}%"></div></div>
+              <div class="ch-days-dots">${dotsHtml}</div>
+              ${sankalpa ? `<blockquote class="ch-sankalpa-quote">“${escapeHtml(sankalpa)}”</blockquote>` : ''}
+              <div class="ch-mantra-tags">${mantraTags}</div>
+              <div class="ch-schedule-row">
+                <div class="ch-schedule-controls">
+                  <label style="font-size:0.75rem;color:var(--text-secondary)">⏰ <input type="time" class="ch-time-mini" value="${escapeHtml(ch.reminderTime)}" data-ch-time="${escapeHtml(ch.id)}" aria-label="Daily reminder time" /></label>
+                  <select class="ch-time-mini" data-ch-mode="${escapeHtml(ch.id)}" aria-label="Preferred mode">
+                    <option value="quick"${ch.mode === 'quick' ? ' selected' : ''}>${escapeHtml(t('modeQuick'))}</option>
+                    <option value="daily"${ch.mode === 'daily' ? ' selected' : ''}>${escapeHtml(t('modeDaily'))}</option>
+                    <option value="deep"${ch.mode === 'deep' ? ' selected' : ''}>${escapeHtml(t('modeDeep'))}</option>
+                  </select>
+                </div>
+                <label class="gold-toggle compact" title="Toggle daily reminder">
+                  <input type="checkbox" ${ch.reminderEnabled ? 'checked' : ''} data-ch-remind="${escapeHtml(ch.id)}" />
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                </label>
+              </div>
+              <div class="ch-actions-bar">
+                <button type="button" class="gold-cta-btn small-cta small-btn" data-ch-practice="${escapeHtml(ch.id)}">${escapeHtml(t('chPracticeNow'))}</button>
+                ${!st.doneToday ? `<button type="button" class="secondary-btn small-btn" data-ch-mark="${escapeHtml(ch.id)}">${escapeHtml(t('chMarkDone'))}</button>` : ''}
+                <button type="button" class="ghost-btn small-btn" data-ch-ics="${escapeHtml(ch.id)}">${escapeHtml(t('chAddCalendar'))}</button>
+                <button type="button" class="ghost-btn small-btn" data-ch-notif="${escapeHtml(ch.id)}">${escapeHtml(notifGranted ? t('chTestNotify') : t('chEnableNotify'))}</button>
+                <button type="button" class="ghost-btn small-btn danger-btn" data-ch-del="${escapeHtml(ch.id)}" aria-label="Remove challenge">✕</button>
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('[data-ch-practice]').forEach(btn => {
+          btn.onclick = () => {
+            const ch = Storage.getHistory().challenges.find(x => x.id === btn.dataset.chPractice);
+            if (ch) startChallengeSession(ch);
+          };
+        });
+        listEl.querySelectorAll('[data-ch-mark]').forEach(btn => {
+          btn.onclick = () => {
+            const d = Storage.getHistory();
+            const ch = d.challenges.find(x => x.id === btn.dataset.chMark);
+            if (!ch) return;
+            const res = Challenges.markDayComplete(ch, Storage.dateKey());
+            if (res.changed) {
+              Storage.saveHistory(d);
+              AudioEngine.bell();
+              syncChallengeDots(d);
+              showToast(res.justFinished ? `🏆 Challenge Complete!` : `✓ ${t('chTodayDone')}`);
+              syncActiveBadge();
+              paintActiveChallenges();
+            }
+          };
+        });
+        listEl.querySelectorAll('[data-ch-time]').forEach(inp => {
+          inp.onchange = () => {
+            const d = Storage.getHistory();
+            const ch = d.challenges.find(x => x.id === inp.dataset.chTime);
+            if (ch && inp.value) {
+              ch.reminderTime = inp.value;
+              ch.lastNotifiedDate = null;
+              Storage.saveHistory(d);
+              showToast(t('chReminderAt', { time: Challenges.formatTime12h(ch.reminderTime) }));
+            }
+          };
+        });
+        listEl.querySelectorAll('[data-ch-mode]').forEach(sel => {
+          sel.onchange = () => {
+            const d = Storage.getHistory();
+            const ch = d.challenges.find(x => x.id === sel.dataset.chMode);
+            if (ch) { ch.mode = sel.value; Storage.saveHistory(d); }
+          };
+        });
+        listEl.querySelectorAll('[data-ch-remind]').forEach(cb => {
+          cb.onchange = async () => {
+            const d = Storage.getHistory();
+            const ch = d.challenges.find(x => x.id === cb.dataset.chRemind);
+            if (ch) {
+              ch.reminderEnabled = cb.checked;
+              Storage.saveHistory(d);
+              if (cb.checked) await requestNotificationPermission();
+            }
+          };
+        });
+        listEl.querySelectorAll('[data-ch-ics]').forEach(btn => {
+          btn.onclick = () => {
+            const ch = Storage.getHistory().challenges.find(x => x.id === btn.dataset.chIcs);
+            if (ch) downloadChallengeCalendarIcs(ch);
+          };
+        });
+        listEl.querySelectorAll('[data-ch-notif]').forEach(btn => {
+          btn.onclick = async () => {
+            const ch = Storage.getHistory().challenges.find(x => x.id === btn.dataset.chNotif);
+            if (!ch) return;
+            const perm = await requestNotificationPermission();
+            if (perm === 'granted') {
+              await fireChallengeNotification(ch, { isTest: true });
+              paintActiveChallenges();
+            }
+          };
+        });
+        listEl.querySelectorAll('[data-ch-del]').forEach(btn => {
+          btn.onclick = () => {
+            if (!confirm('Remove this challenge from your list?')) return;
+            const d = Storage.getHistory();
+            d.challenges = d.challenges.filter(x => x.id !== btn.dataset.chDel);
+            Storage.saveHistory(d);
+            syncChallengeDots(d);
+            syncActiveBadge();
+            paintActiveChallenges();
+          };
+        });
+      }
+
+      if (completed.length) {
+        compWrap.hidden = false;
+        compList.innerHTML = completed.map(ch => `
+          <div class="ch-card completed-ch">
+            <div class="ch-card-head">
+              <div>
+                <span class="ch-situation-pill">🏆 ${ch.durationDays}/${ch.durationDays}</span>
+                <h3>${escapeHtml(Challenges.localizedField(ch, 'title'))}</h3>
+              </div>
+              <button type="button" class="ghost-btn small-btn danger-btn" data-ch-del-comp="${escapeHtml(ch.id)}">✕</button>
+            </div>
+          </div>
+        `).join('');
+        compList.querySelectorAll('[data-ch-del-comp]').forEach(btn => {
+          btn.onclick = () => {
+            const d = Storage.getHistory();
+            d.challenges = d.challenges.filter(x => x.id !== btn.dataset.chDelComp);
+            Storage.saveHistory(d);
+            paintActiveChallenges();
+          };
+        });
+      } else {
+        compWrap.hidden = true;
+      }
+    }
+
+    function paintChallengeTemplates() {
+      const data = Storage.getHistory();
+      const activeTplIds = new Set((data.challenges || []).filter(c => c.status === 'active' && c.templateId).map(c => c.templateId));
+      const grid = document.getElementById('challengeTemplatesGrid');
+      const lang = I18n.getLang();
+
+      grid.innerHTML = Challenges.TEMPLATES.map(tpl => {
+        const isActive = activeTplIds.has(tpl.templateId);
+        const mantraTags = tpl.mantraKeys.map(k => {
+          const m = Storage.resolveMantraByKey(k, data);
+          return `<span class="ch-mantra-tag">${escapeHtml(m ? m.title : k)}</span>`;
+        }).join('');
+        return `
+          <article class="ch-card" data-tpl-card="${escapeHtml(tpl.templateId)}">
+            <div>
+              <span class="ch-situation-pill">${escapeHtml(tpl.icon)} ${escapeHtml(I18n.pick(tpl.situation, lang))}</span>
+              <h3>${escapeHtml(I18n.pick(tpl.title, lang))}</h3>
+              <p class="ch-card-desc">${escapeHtml(I18n.pick(tpl.desc, lang))}</p>
+            </div>
+            <blockquote class="ch-sankalpa-quote">“${escapeHtml(I18n.pick(tpl.sankalpa, lang))}”</blockquote>
+            <div class="ch-mantra-tags">${mantraTags}</div>
+            <div class="ch-tpl-config">
+              <select data-tpl-days="${escapeHtml(tpl.templateId)}" aria-label="Duration">
+                <option value="7"${tpl.defaultDays === 7 ? ' selected' : ''}>7 Days</option>
+                <option value="11"${tpl.defaultDays === 11 ? ' selected' : ''}>11 Days</option>
+                <option value="21"${tpl.defaultDays === 21 ? ' selected' : ''}>21 Days</option>
+                <option value="40"${tpl.defaultDays === 40 ? ' selected' : ''}>40 Days</option>
+              </select>
+              <input type="time" value="${escapeHtml(tpl.defaultTime)}" data-tpl-time="${escapeHtml(tpl.templateId)}" aria-label="Reminder time" />
+              <button type="button" class="${isActive ? 'secondary-btn' : 'gold-cta-btn small-cta'} small-btn" style="margin-left:auto" data-accept-tpl="${escapeHtml(tpl.templateId)}">
+                ${escapeHtml(isActive ? t('chAcceptedBadge') : t('chAcceptBtn'))}
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-accept-tpl]').forEach(btn => {
+        btn.onclick = async () => {
+          const tplId = btn.dataset.acceptTpl;
+          const d = Storage.getHistory();
+          if (d.challenges.some(c => c.status === 'active' && c.templateId === tplId)) {
+            switchTab('active');
+            return;
+          }
+          const daysEl = grid.querySelector(`[data-tpl-days="${tplId}"]`);
+          const timeEl = grid.querySelector(`[data-tpl-time="${tplId}"]`);
+          const ch = Challenges.createFromTemplate(tplId, {
+            durationDays: daysEl ? Number(daysEl.value) : undefined,
+            reminderTime: timeEl ? timeEl.value : undefined,
+            todayKey: Storage.dateKey(),
+          });
+          if (!ch) return;
+          d.challenges.unshift(ch);
+          Storage.saveHistory(d);
+          AudioEngine.bell();
+          syncChallengeDots(d);
+          showToast(`🎯 Accepted: ${Challenges.localizedField(ch, 'title')}`);
+          switchTab('active');
+        };
+      });
+    }
+
+    function paintCustomChallengeForm() {
+      const data = Storage.getHistory();
+      const picker = document.getElementById('chMantraPicker');
+      const allMantras = [...Library.CATALOG, ...(data.customMantras || [])];
+      const paintChips = () => {
+        const selSet = new Set(state.challengesUI.selectedMantraKeys);
+        picker.innerHTML = allMantras.map(m =>
+          `<button type="button" class="ch-pick-chip${selSet.has(m.key) ? ' selected' : ''}" data-pick-m="${escapeHtml(m.key)}">${escapeHtml(m.symbol || 'ॐ')} ${escapeHtml(m.title)}</button>`
+        ).join('');
+        picker.querySelectorAll('[data-pick-m]').forEach(btn => {
+          btn.onclick = () => {
+            const k = btn.dataset.pickM;
+            const arr = state.challengesUI.selectedMantraKeys;
+            if (arr.includes(k)) {
+              if (arr.length > 1) state.challengesUI.selectedMantraKeys = arr.filter(x => x !== k);
+            } else {
+              state.challengesUI.selectedMantraKeys = [...arr, k];
+            }
+            paintChips();
+          };
+        });
+      };
+      paintChips();
+
+      document.getElementById('chAiMatchBtn').onclick = () => {
+        const q = `${document.getElementById('chTitleInput').value} ${document.getElementById('chSankalpaInput').value}`.trim();
+        const plan = AI.buildSadhanaPlan(q || 'peace focus strength', { customMantras: data.customMantras, count: 3 });
+        state.challengesUI.selectedMantraKeys = plan.items.map(i => i.mantra.key);
+        document.getElementById('chModeInput').value = plan.detectedMode;
+        paintChips();
+        showToast(`✨ AI matched ${plan.items.length} mantras for your challenge`);
+      };
+
+      const form = document.getElementById('customChallengeForm');
+      const errEl = document.getElementById('chFormError');
+      form.onsubmit = e => {
+        e.preventDefault();
+        const title = document.getElementById('chTitleInput').value.trim();
+        if (!title) { errEl.hidden = false; return; }
+        errEl.hidden = true;
+        const ch = Challenges.createCustom({
+          title,
+          situation: title,
+          sankalpa: document.getElementById('chSankalpaInput').value.trim(),
+          durationDays: Number(document.getElementById('chDurationInput').value) || 21,
+          reminderTime: document.getElementById('chTimeInput').value || '07:30',
+          mode: document.getElementById('chModeInput').value || 'daily',
+          mantraKeys: state.challengesUI.selectedMantraKeys,
+          reminderEnabled: document.getElementById('chRemindToggle').checked,
+          todayKey: Storage.dateKey(),
+        });
+        if (!ch) return;
+        const d = Storage.getHistory();
+        d.challenges.unshift(ch);
+        Storage.saveHistory(d);
+        AudioEngine.bell();
+        syncChallengeDots(d);
+        form.reset();
+        showToast(`🎯 Challenge started: ${ch.title}`);
+        switchTab('active');
+      };
+    }
+
+    switchTab(state.challengesUI.subtab || 'active');
   }
 
   /* =====================================================
@@ -1247,6 +1983,12 @@
   function renderMantrasStudio(opts = {}) {
     if (opts && opts.subtab) state.mantrasUI.subtab = opts.subtab;
     screenEl.replaceChildren(cloneTemplate('mantrasTemplate'));
+    const mH1 = screenEl.querySelector('.mantras-page .page-header h1');
+    const mP = screenEl.querySelector('.mantras-page .page-header p');
+    if (mH1) mH1.textContent = t('mPageTitle');
+    if (mP) mP.textContent = t('mPageDesc');
+    const mBuildBtn = document.getElementById('aiBuildRoutineBtn');
+    if (mBuildBtn) mBuildBtn.textContent = t('mBuildRoutine');
 
     const subtabBtns = document.querySelectorAll('#mantraSubtabs .subtab-btn');
     const panels = {
@@ -1920,6 +2662,14 @@
 
   function renderHistory() {
     screenEl.replaceChildren(cloneTemplate('historyTemplate'));
+    const hH1 = screenEl.querySelector('.history-page .page-header h1');
+    const hP = screenEl.querySelector('.history-page .page-header p');
+    if (hH1) hH1.textContent = t('hPageTitle');
+    if (hP) hP.textContent = t('hPageDesc');
+    const filterMap = { today: t('hToday'), week: t('hWeek'), month: t('hMonth'), all: t('hAll') };
+    document.querySelectorAll('#historyFilterPills .filter-pill').forEach(btn => {
+      if (filterMap[btn.dataset.filter]) btn.textContent = filterMap[btn.dataset.filter];
+    });
     const data = Storage.getHistory();
     const today = Storage.dateKey();
     const todaySessions = (data.days[today] && data.days[today].prayers) || 0;
@@ -1939,11 +2689,11 @@
     const filteredChants = filtered.reduce((s, x) => s + (Number(x.totalChants) || 0), 0);
 
     document.getElementById('historyKpiGrid').innerHTML = `
-      <div class="kpi-card"><strong>${state.historyFilter === 'all' ? data.totalPrayers : filtered.length}</strong><span>Completed Sessions</span></div>
-      <div class="kpi-card"><strong>${(state.historyFilter === 'all' ? data.totalChants : filteredChants).toLocaleString('en-IN')}</strong><span>Total Chants</span></div>
-      <div class="kpi-card"><strong>${Storage.currentStreak(data)}</strong><span>Current Streak</span></div>
-      <div class="kpi-card"><strong>${Storage.longestStreak(data)}</strong><span>Longest Streak</span></div>
-      <div class="kpi-card"><strong>${todaySessions}</strong><span>Today's Sessions</span></div>
+      <div class="kpi-card"><strong>${state.historyFilter === 'all' ? data.totalPrayers : filtered.length}</strong><span>${escapeHtml(t('hKpiSessions'))}</span></div>
+      <div class="kpi-card"><strong>${(state.historyFilter === 'all' ? data.totalChants : filteredChants).toLocaleString('en-IN')}</strong><span>${escapeHtml(t('hKpiChants'))}</span></div>
+      <div class="kpi-card"><strong>${Storage.currentStreak(data)}</strong><span>${escapeHtml(t('hKpiStreak'))}</span></div>
+      <div class="kpi-card"><strong>${Storage.longestStreak(data)}</strong><span>${escapeHtml(t('hKpiLongest'))}</span></div>
+      <div class="kpi-card"><strong>${todaySessions}</strong><span>${escapeHtml(t('hKpiToday'))}</span></div>
     `;
 
     // Calendar
@@ -2061,6 +2811,13 @@
   ===================================================== */
   function renderSettings() {
     screenEl.replaceChildren(cloneTemplate('settingsTemplate'));
+    const sH1 = screenEl.querySelector('.settings-page .page-header h1');
+    const sP = screenEl.querySelector('.settings-page .page-header p');
+    if (sH1) sH1.textContent = t('sPageTitle');
+    if (sP) sP.textContent = t('sPageDesc');
+    const secHeads = screenEl.querySelectorAll('.settings-section h3');
+    const secKeys = ['sProfile', 'sChanting', 'sAudio', 'sAppearance', 'sApplication', 'sDataBackup'];
+    secHeads.forEach((h, i) => { if (secKeys[i]) h.textContent = t(secKeys[i]); });
     const data = Storage.getHistory();
     const p = state.prefs;
 
@@ -2080,8 +2837,33 @@
     };
 
     const langSel = document.getElementById('setLanguage');
-    langSel.value = p.language;
-    langSel.onchange = () => { savePrefs({ language: langSel.value }); showToast('✓ Language preference saved'); refreshSettingsJsonPreview(); };
+    langSel.value = I18n.normalizeLang(p.language);
+    langSel.onchange = () => {
+      switchLanguageLive(langSel.value);
+    };
+
+    const notifBtn = document.getElementById('setNotifBtn');
+    const notifStatus = document.getElementById('setNotifStatus');
+    if (notifBtn && notifStatus) {
+      const syncNotifRow = () => {
+        if (!('Notification' in window)) {
+          notifStatus.textContent = 'Browser alerts unavailable — use Calendar Alarm (.ics) inside Challenges';
+          notifBtn.disabled = true;
+        } else if (Notification.permission === 'granted') {
+          notifStatus.textContent = '✓ Daily browser alerts enabled (+ Calendar Alarm .ics in Challenges)';
+          notifBtn.textContent = 'Enabled ✓';
+        } else if (Notification.permission === 'denied') {
+          notifStatus.textContent = 'Blocked in browser settings — use Calendar Alarm (.ics) in Challenges';
+        } else {
+          notifBtn.textContent = t('sEnableNotifBtn');
+        }
+      };
+      syncNotifRow();
+      notifBtn.onclick = async () => {
+        await requestNotificationPermission();
+        syncNotifRow();
+      };
+    }
 
     const greetTog = document.getElementById('setGreetingToggle');
     greetTog.checked = p.personalizedGreeting;
@@ -2433,6 +3215,12 @@
   });
   brandHomeBtn.onclick = () => navigate('home');
   headerSettingsBtn.onclick = () => navigate('settings');
+  if (headerLangBtn) {
+    headerLangBtn.onclick = () => {
+      const next = I18n.nextLang(state.prefs.language);
+      switchLanguageLive(next);
+    };
+  }
   sidebarProfileBtn.onclick = () => navigate('login', { isEdit: true });
   fullscreenBtn.onclick = toggleFullscreen;
   installHeaderBtn.onclick = triggerInstall;
@@ -2464,8 +3252,9 @@
   }, { once: true });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && state.session.active) {
-      acquireWakeLock();
+    if (document.visibilityState === 'visible') {
+      if (state.session.active) acquireWakeLock();
+      checkChallengeReminders();
     }
   });
 
@@ -2514,6 +3303,9 @@
     AudioEngine.preloadAssets();
     syncSidebarProfile();
     syncInstallUI();
+    syncChallengeDots(data);
+    checkChallengeReminders();
+    setInterval(checkChallengeReminders, 60000);
 
     if (data.user && data.user.name) {
       const params = new URLSearchParams(window.location.search);
@@ -2527,6 +3319,8 @@
       }
       if (action === 'practice') {
         navigate('practice');
+      } else if (action === 'challenges') {
+        navigate('challenges');
       } else if (action === 'history') {
         navigate('history');
       } else {

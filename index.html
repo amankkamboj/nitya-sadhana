@@ -31,9 +31,10 @@
 
       <div class="header-actions">
         <span class="offline-pill" id="offlineState" hidden>Offline</span>
+        <button type="button" class="header-lang-btn" id="headerLangBtn" title="Switch language (English / हिन्दी / Hinglish)" aria-label="Switch language">EN</button>
         <button type="button" class="header-pill-btn" id="installHeaderBtn" hidden title="Install Nitya Sadhana">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-          <span>Install</span>
+          <span data-i18n="installBtn">Install</span>
         </button>
         <button type="button" class="header-icon-btn" id="soundBtn" aria-label="Toggle ambient audio" title="Ambience Audio" aria-pressed="true">
           <svg class="icon-sound-on" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
@@ -65,24 +66,29 @@
         <nav class="sidebar-nav" role="navigation" aria-label="Primary">
           <button type="button" class="nav-item active" data-nav="home">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>
-            <span>Home</span>
+            <span data-i18n="navHome">Home</span>
           </button>
           <button type="button" class="nav-item" data-nav="practice">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4c2.2 3 3.2 5.8 3.2 8.2A3.2 3.2 0 0 1 12 15.4a3.2 3.2 0 0 1-3.2-3.2C8.8 9.8 9.8 7 12 4z"/><path d="M12 15.4c-3.8 0-6.8-2-8-5.4 2.5.4 4.7 1.7 6 3.5"/><path d="M12 15.4c3.8 0 6.8-2 8-5.4-2.5.4-4.7 1.7-6 3.5"/><path d="M6.5 18.5c1.8.8 3.6 1.2 5.5 1.2s3.7-.4 5.5-1.2"/></svg>
-            <span>Practice</span>
+            <span data-i18n="navPractice">Practice</span>
             <span class="nav-live-dot" id="sidebarLiveDot" hidden></span>
+          </button>
+          <button type="button" class="nav-item" data-nav="challenges">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
+            <span data-i18n="navChallenges">Challenges</span>
+            <span class="nav-live-dot" id="sidebarChallengeDot" hidden></span>
           </button>
           <button type="button" class="nav-item" data-nav="mantras">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
-            <span>Mantras AI</span>
+            <span data-i18n="navMantrasDesktop">Mantras AI</span>
           </button>
           <button type="button" class="nav-item" data-nav="history">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
-            <span>History</span>
+            <span data-i18n="navHistory">History</span>
           </button>
           <button type="button" class="nav-item" data-nav="settings">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            <span>Settings</span>
+            <span data-i18n="navSettings">Settings</span>
           </button>
         </nav>
 
@@ -114,30 +120,33 @@
       </main>
     </div>
 
-    <!-- Mobile Bottom Navigation -->
+    <!-- Mobile Bottom Navigation (5 Native Tabs — Settings in Top Header) -->
     <nav class="bottom-nav" id="bottomNav" aria-label="Mobile Navigation">
       <button type="button" class="bottom-nav-item active" data-nav="home">
         <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>
-        <span>Home</span>
+        <span data-i18n="navHome">Home</span>
       </button>
       <button type="button" class="bottom-nav-item" data-nav="practice">
         <span class="bottom-icon-wrap">
           <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4c2.2 3 3.2 5.8 3.2 8.2A3.2 3.2 0 0 1 12 15.4a3.2 3.2 0 0 1-3.2-3.2C8.8 9.8 9.8 7 12 4z"/><path d="M12 15.4c-3.8 0-6.8-2-8-5.4 2.5.4 4.7 1.7 6 3.5"/><path d="M12 15.4c3.8 0 6.8-2 8-5.4-2.5.4-4.7 1.7-6 3.5"/><path d="M6.5 18.5c1.8.8 3.6 1.2 5.5 1.2s3.7-.4 5.5-1.2"/></svg>
           <span class="bottom-live-dot" id="mobileLiveDot" hidden></span>
         </span>
-        <span>Practice</span>
+        <span data-i18n="navPractice">Practice</span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-nav="challenges">
+        <span class="bottom-icon-wrap">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
+          <span class="bottom-live-dot" id="mobileChallengeDot" hidden></span>
+        </span>
+        <span data-i18n="navChallenges">Challenges</span>
       </button>
       <button type="button" class="bottom-nav-item" data-nav="mantras">
         <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
-        <span>Mantras</span>
+        <span data-i18n="navMantras">Mantras</span>
       </button>
       <button type="button" class="bottom-nav-item" data-nav="history">
         <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
-        <span>History</span>
-      </button>
-      <button type="button" class="bottom-nav-item" data-nav="settings">
-        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span>Settings</span>
+        <span data-i18n="navHistory">History</span>
       </button>
     </nav>
 
@@ -189,8 +198,14 @@
         </p>
 
         <form class="login-form" id="loginForm" novalidate>
-          <label class="field-label" for="userNameInput">Your Name / साधक का नाम</label>
+          <label class="field-label" for="userNameInput" id="loginNameLabel">Your Name / साधक का नाम</label>
           <input type="text" id="userNameInput" class="text-input" placeholder="e.g. Aman" maxlength="60" autocomplete="name" required />
+          <label class="field-label" id="loginLangLabel">Preferred Language / भाषा</label>
+          <div class="lang-choice-row" id="loginLangChoices" role="radiogroup" aria-label="Language">
+            <button type="button" class="lang-choice-btn active" data-lang="en">English</button>
+            <button type="button" class="lang-choice-btn" data-lang="hi">हिन्दी</button>
+            <button type="button" class="lang-choice-btn" data-lang="hinglish">Hinglish</button>
+          </div>
           <div class="form-error" id="loginError" hidden>Please enter your name to continue.</div>
           <button type="submit" class="gold-cta-btn" id="saveNameBtn">Save &amp; Begin →</button>
           <button type="button" class="ghost-btn full-width" id="cancelEditNameBtn" hidden>Cancel</button>
@@ -206,6 +221,18 @@
   <!-- 2. HOME DASHBOARD TEMPLATE -->
   <template id="homeTemplate">
     <section class="home-dashboard">
+      <!-- Smart Daily Challenge Reminder Banner (shown when reminder time is due today) -->
+      <div class="reminder-due-banner" id="homeReminderBanner" hidden>
+        <div class="reminder-due-copy">
+          <strong id="homeReminderTitle">⏰ Daily Sadhana Reminder</strong>
+          <span id="homeReminderDesc"></span>
+        </div>
+        <div class="reminder-due-actions">
+          <button type="button" class="secondary-btn small-btn" id="homeReminderStartBtn">▶ Start</button>
+          <button type="button" class="banner-dismiss-btn" id="homeReminderDismissBtn" aria-label="Dismiss reminder">✕</button>
+        </div>
+      </div>
+
       <div class="home-hero">
         <div class="diya-hero" id="homeDiyaHero" aria-hidden="true">
           <svg class="lotus-halo" viewBox="0 0 260 140" fill="none">
@@ -322,6 +349,9 @@
           </div>
         </div>
       </div>
+
+      <!-- Active Challenge / Life Sankalpa Widget -->
+      <div class="home-challenge-card" id="homeChallengeCard"></div>
 
       <!-- Mobile PWA Install Strip (hidden when already installed) -->
       <div class="home-install-banner" id="homeInstallBanner" hidden>
@@ -458,7 +488,7 @@
         <div class="stage-pill">Step 5 • Final Sankalpa</div>
         <div class="sankalpa-symbol">✦</div>
         <h2>Pause. Breathe. Make your Sankalpa.</h2>
-        <blockquote>
+        <blockquote id="sankalpaBlockquote">
           आज मैं स्पष्ट बुद्धि, शांत मन और पूर्ण प्रयास के साथ कार्य करूंगा।<br><br>
           मेरा ज्ञान दूसरों के लिए वास्तविक मूल्य उत्पन्न करे।<br><br>
           मुझे अच्छे अवसर, उचित सम्मान और ईमानदार समृद्धि प्राप्त हो।<br><br>
@@ -507,6 +537,101 @@
         <div class="complete-actions">
           <button type="button" class="gold-cta-btn" id="workBtn">Start My Workday</button>
           <button type="button" class="ghost-btn full-width" id="returnHomeBtn">Return Home</button>
+        </div>
+      </div>
+    </section>
+  </template>
+
+  <!-- 7B. LIFE CHALLENGES (SANKALPA / ANUSHTHAN) TEMPLATE -->
+  <template id="challengesTemplate">
+    <section class="page-view challenges-page">
+      <div class="page-header">
+        <div>
+          <h1 id="chPageTitle">Sadhana Challenges</h1>
+          <p id="chPageDesc">Turn difficult phases into steady daily discipline with time-bound Sankalpa challenges &amp; reminders.</p>
+        </div>
+        <div class="subtab-bar" id="challengeSubtabs" role="tablist" aria-label="Challenges Sections">
+          <button type="button" class="subtab-btn active" role="tab" aria-selected="true" data-chtab="active"><span id="chTabActiveLbl">🎯 Active</span> <span class="subtab-count" id="chActiveBadge">0</span></button>
+          <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-chtab="explore" id="chTabExploreLbl">🔥 Explore</button>
+          <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-chtab="create" id="chTabCreateLbl">＋ Custom</button>
+        </div>
+      </div>
+
+      <!-- Subtab 1: Active & Completed Challenges -->
+      <div class="mantra-subpanel" id="chSubActive">
+        <div class="challenge-list" id="activeChallengesList"></div>
+        <div class="completed-challenges-wrap" id="completedChallengesWrap" hidden>
+          <h3 class="section-subtitle" id="chCompletedHeading">Completed Challenges 🏆</h3>
+          <div class="challenge-list" id="completedChallengesList"></div>
+        </div>
+      </div>
+
+      <!-- Subtab 2: Explore Curated Life Challenges -->
+      <div class="mantra-subpanel" id="chSubExplore" hidden>
+        <div class="challenge-templates-grid" id="challengeTemplatesGrid"></div>
+      </div>
+
+      <!-- Subtab 3: Create Custom Challenge -->
+      <div class="mantra-subpanel" id="chSubCreate" hidden>
+        <div class="card custom-form-card">
+          <div class="panel-head">
+            <h3 id="chCustomHeading">Create Your Personal Challenge</h3>
+            <button type="button" class="secondary-btn small-btn" id="chAiMatchBtn">✨ AI Match Mantras</button>
+          </div>
+          <form id="customChallengeForm" class="custom-mantra-form" novalidate>
+            <div class="cm-field">
+              <label class="field-label" for="chTitleInput" id="chSituationLabel">Challenge Title / Life Situation *</label>
+              <input type="text" id="chTitleInput" class="text-input compact" placeholder="e.g. Overcoming Financial Tough Time, Job Switch Focus" maxlength="80" required />
+            </div>
+
+            <div class="cm-counts-row">
+              <div class="cm-field">
+                <label class="field-label" for="chDurationInput" id="chDurationLabel">Duration (Days)</label>
+                <select id="chDurationInput" class="select-input full-width">
+                  <option value="7">7 Days</option>
+                  <option value="11">11 Days</option>
+                  <option value="21" selected>21 Days (Recommended)</option>
+                  <option value="40">40 Days (Anushthan)</option>
+                </select>
+              </div>
+              <div class="cm-field">
+                <label class="field-label" for="chTimeInput" id="chTimeLabel">Daily Time</label>
+                <input type="time" id="chTimeInput" class="text-input compact" value="07:30" />
+              </div>
+              <div class="cm-field">
+                <label class="field-label" for="chModeInput" id="chModeLabel">Mode</label>
+                <select id="chModeInput" class="select-input full-width">
+                  <option value="quick">Quick</option>
+                  <option value="daily" selected>Daily</option>
+                  <option value="deep">Deep</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="cm-field">
+              <label class="field-label" for="chSankalpaInput" id="chSankalpaLabel">Personal Daily Sankalpa (Intention)</label>
+              <textarea id="chSankalpaInput" class="text-input textarea-input" rows="2" placeholder="e.g. Today I act with calm clarity, honesty and steady effort toward financial stability."></textarea>
+            </div>
+
+            <div class="cm-field">
+              <label class="field-label" id="chMantrasLabel">Linked Mantras for This Challenge</label>
+              <div class="ch-mantra-picker" id="chMantraPicker"></div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <strong id="chRemindToggleTitle">Daily Reminder Notification</strong>
+                <span id="chRemindToggleDesc">Notify at your chosen time &amp; show Home reminder banner</span>
+              </div>
+              <label class="gold-toggle compact"><input type="checkbox" id="chRemindToggle" checked /><span class="toggle-track"><span class="toggle-thumb"></span></span></label>
+            </div>
+
+            <div class="form-error" id="chFormError" hidden>Please enter your challenge title or life situation.</div>
+
+            <div class="cm-submit-row">
+              <button type="submit" class="gold-cta-btn" id="chCreateSubmitBtn">Accept &amp; Start Challenge →</button>
+            </div>
+          </form>
         </div>
       </div>
     </section>
@@ -780,8 +905,9 @@
               <span>Display style for greetings &amp; guidance</span>
             </div>
             <select id="setLanguage" class="select-input">
-              <option value="en-sa">English + Sanskrit / Hindi</option>
-              <option value="hi-sa">Hindi + Sanskrit</option>
+              <option value="en">English + Sanskrit</option>
+              <option value="hi">हिन्दी + संस्कृत (Hindi)</option>
+              <option value="hinglish">Hinglish (Hindi in English)</option>
             </select>
           </div>
           <div class="setting-row">
@@ -948,8 +1074,15 @@
           </div>
           <div class="setting-row">
             <div class="setting-label">
+              <strong id="setNotifLabel">Daily Reminders</strong>
+              <span id="setNotifStatus">Browser notifications while app is open + phone calendar alarms</span>
+            </div>
+            <button type="button" class="secondary-btn small-btn" id="setNotifBtn">Enable Alerts</button>
+          </div>
+          <div class="setting-row">
+            <div class="setting-label">
               <strong>Version &amp; Updates</strong>
-              <span id="setAppVersion">Nitya Sadhana v2.2.0</span>
+              <span id="setAppVersion">Nitya Sadhana v2.3.0</span>
             </div>
             <button type="button" class="ghost-btn small-btn" id="checkUpdateBtn">Check Update</button>
           </div>
@@ -978,6 +1111,8 @@
     </section>
   </template>
 
+  <script src="js/i18n.js" defer></script>
+  <script src="js/challenges.js" defer></script>
   <script src="js/mantra-library.js" defer></script>
   <script src="js/ai-engine.js" defer></script>
   <script src="js/config.js" defer></script>

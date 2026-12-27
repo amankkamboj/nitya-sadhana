@@ -1,9 +1,11 @@
-const CACHE = 'nitya-sadhana-v2.2.0';
+const CACHE = 'nitya-sadhana-v2.3.0';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './js/i18n.js',
+  './js/challenges.js',
   './js/mantra-library.js',
   './js/ai-engine.js',
   './js/config.js',
@@ -94,4 +96,16 @@ async function respondWithCachedAudioOrAsset(request) {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   e.respondWith(respondWithCachedAudioOrAsset(e.request));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {
+      for (const client of clientList) {
+        if ('focus' in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow('./');
+    })
+  );
 });

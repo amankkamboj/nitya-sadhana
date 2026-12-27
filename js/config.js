@@ -1,6 +1,6 @@
 /* Nitya Sadhana — Core Configuration, Mantras & Duration Estimator */
 window.NityaConfig = (() => {
-  const APP_VERSION = '2.2.0';
+  const APP_VERSION = '2.3.0';
 
   const MODES = {
     quick: [3, 3, 1, 1],
@@ -20,6 +20,7 @@ window.NityaConfig = (() => {
   const SANKALPA_VOICE = {
     text: 'आज मैं स्पष्ट बुद्धि, शांत मन और पूर्ण प्रयास के साथ कार्य करूंगा। मेरा ज्ञान दूसरों के लिए वास्तविक मूल्य उत्पन्न करे। मुझे अच्छे अवसर, उचित सम्मान और ईमानदार समृद्धि प्राप्त हो। मेरी प्रगति मेरे परिवार और दूसरों के कल्याण का कारण बने।',
     translit: 'Aaj main spasht buddhi, shant man aur purna prayas ke saath karya karunga. Mera gyan dusron ke liye vastavik mulya utpanna kare. Mujhe acche avsar, uchit samman aur imandar samriddhi prapt ho. Meri pragati mere parivar aur dusron ke kalyan ka karan bane.',
+    english: 'Today I will work with clear intellect, a calm mind, and wholehearted effort. May my knowledge create genuine value for others. May I receive right opportunities, fair respect, and honest prosperity. May my progress support the well-being of my family and others.',
     audio: './audio/sankalpa.mp3',
     baseSeconds: 22,
   };
@@ -28,7 +29,7 @@ window.NityaConfig = (() => {
     mode: 'daily',
     auto: false,
     ambience: true,
-    language: 'en-sa',
+    language: 'en',
     personalizedGreeting: true,
     chantSpeed: 0.66,
     repIntervalMs: 400,
