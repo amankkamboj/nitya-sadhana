@@ -1,0 +1,9 @@
+{
+  "name": "sadhana_sync",
+  "version": "1.0.0",
+  "description": "Zoho Catalyst Advanced I/O function for Nitya Sadhana email auth and multi-device Data Store sync",
+  "main": "index.js",
+  "dependencies": {
+    "zcatalyst-sdk-node": "^2.5.0"
+  }
+}

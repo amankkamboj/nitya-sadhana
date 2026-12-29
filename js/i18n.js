@@ -22,6 +22,9 @@ window.NityaI18n = (() => {
       updateHeaderBtn: 'Update',
       updateBannerText: '✨ A new version of Nitya Sadhana is ready!',
       updateNowBtn: 'Update Now',
+      shankhTitle: 'Blow Sacred Shankh (शंखनाद)',
+      shankhPlayingToast: '🐚 ॐ शंखनाद • Sacred Vedic Shankh Naad',
+      shankhBtnLabel: 'Shankh Naad',
       offlineReady: 'Offline • Ready',
       miniReturn: 'Return',
       // Greetings
@@ -175,6 +178,10 @@ window.NityaI18n = (() => {
       sNotifications: 'Daily Reminders',
       sNotificationsSub: 'Browser notifications while app is open + Calendar alarm export',
       sEnableNotifBtn: 'Enable Alerts',
+      sCloudTitle: 'Cloud Sync & Multi-Device',
+      sCloudSignInBtn: '☁️ Sign In / Create Account',
+      sCloudSyncNow: '↻ Sync Now',
+      sCloudSignOut: 'Sign Out',
     },
 
     hi: {
@@ -190,6 +197,9 @@ window.NityaI18n = (() => {
       updateHeaderBtn: 'अपडेट',
       updateBannerText: '✨ नित्य साधना का नया अपडेट उपलब्ध है!',
       updateNowBtn: 'अभी अपडेट करें',
+      shankhTitle: 'पवित्र शंखनाद बजाएँ',
+      shankhPlayingToast: '🐚 ॐ पवित्र वैदिक शंखनाद',
+      shankhBtnLabel: 'शंखनाद',
       offlineReady: 'ऑफ़लाइन • तैयार',
       miniReturn: 'वापस',
       // Greetings
@@ -343,6 +353,10 @@ window.NityaI18n = (() => {
       sNotifications: 'दैनिक रिमाइंडर',
       sNotificationsSub: 'ब्राउज़र अलर्ट और कैलेंडर अलार्म एक्सपोर्ट',
       sEnableNotifBtn: 'अलर्ट चालू करें',
+      sCloudTitle: 'क्लाउड सिंक (मल्टी-डिवाइस)',
+      sCloudSignInBtn: '☁️ ईमेल से साइन इन / खाता बनाएँ',
+      sCloudSyncNow: '↻ अभी सिंक करें',
+      sCloudSignOut: 'साइन आउट',
     },
 
     hinglish: {
@@ -358,6 +372,9 @@ window.NityaI18n = (() => {
       updateHeaderBtn: 'Update',
       updateBannerText: '✨ Nitya Sadhana ka naya update aa gaya hai!',
       updateNowBtn: 'Abhi Update Karein',
+      shankhTitle: 'Pavitra Shankh Naad Bajayein',
+      shankhPlayingToast: '🐚 ॐ Pavitra Vedic Shankh Naad',
+      shankhBtnLabel: 'Shankh Naad',
       offlineReady: 'Offline • Ready',
       miniReturn: 'Wapas',
       // Greetings
@@ -511,6 +528,10 @@ window.NityaI18n = (() => {
       sNotifications: 'Daily Reminders',
       sNotificationsSub: 'Browser alerts aur phone calendar alarm export',
       sEnableNotifBtn: 'Alerts On Karein',
+      sCloudTitle: 'Cloud Sync (Multi-Device)',
+      sCloudSignInBtn: '☁️ Email se Sign In / Account Banayein',
+      sCloudSyncNow: '↻ Abhi Sync Karein',
+      sCloudSignOut: 'Sign Out',
     },
   };
 

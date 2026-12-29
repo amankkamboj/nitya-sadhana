@@ -216,6 +216,40 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
   border-color: var(--border-subtle);
 }
 .header-icon-btn[aria-pressed="false"] { color: var(--text-muted); }
+.shankh-btn {
+  color: var(--gold);
+  position: relative;
+}
+.shankh-btn[aria-pressed="false"] { color: var(--gold); }
+.shankh-btn:hover {
+  color: var(--gold-light);
+  background: rgba(245, 195, 106, 0.14);
+  border-color: rgba(245, 195, 106, 0.35);
+}
+.shankh-btn.shankh-ringing {
+  color: var(--gold-light);
+  background: rgba(245, 195, 106, 0.22);
+  border-color: var(--gold);
+  box-shadow: 0 0 18px rgba(245, 195, 106, 0.5);
+  animation: shankhGlow 1.1s ease-in-out infinite alternate;
+}
+.shankh-btn.shankh-ringing::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(255, 228, 163, 0.7);
+  animation: shankhRipple 1.5s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes shankhGlow {
+  from { box-shadow: 0 0 10px rgba(245, 195, 106, 0.35); transform: scale(1); }
+  to { box-shadow: 0 0 22px rgba(255, 228, 163, 0.75); transform: scale(1.06); }
+}
+@keyframes shankhRipple {
+  0% { transform: scale(0.92); opacity: 0.9; }
+  100% { transform: scale(1.48); opacity: 0; }
+}
 
 /* Desktop Shell Body */
 .app-body {

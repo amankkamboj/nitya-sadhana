@@ -377,7 +377,7 @@ window.NityaStorage = (() => {
     return normalizeHistoryData(raw);
   }
 
-  function saveHistory(data) {
+  function saveHistory(data, { skipCloudNotify = false } = {}) {
     const normalized = normalizeHistoryData(data);
     normalized.user.updatedAt = new Date().toISOString();
     if (normalized.user.name) {
@@ -389,6 +389,9 @@ window.NityaStorage = (() => {
     lsSet('ambience', p.ambience ? 'on' : 'off');
     lsSet('sadhanaHistory', JSON.stringify(normalized, null, 2));
     saveJsonToIdb(normalized);
+    if (!skipCloudNotify) {
+      try { window.dispatchEvent(new CustomEvent('sadhana:saved')); } catch {}
+    }
     return normalized;
   }
 

@@ -6,12 +6,14 @@
   const Library = window.NityaLibrary;
   const AI = window.NityaAI;
   const Storage = window.NityaStorage;
+  const Cloud = window.NityaCloud;
   const AudioEngine = window.NityaAudio;
   const t = (key, vars) => I18n.t(key, vars);
 
   // DOM Shell References
   const screenEl = document.getElementById('screen');
   const brandHomeBtn = document.getElementById('brandHomeBtn');
+  const shankhBtn = document.getElementById('shankhBtn');
   const soundBtn = document.getElementById('soundBtn');
   const fullscreenBtn = document.getElementById('fullscreenBtn');
   const headerSettingsBtn = document.getElementById('headerSettingsBtn');
@@ -46,6 +48,18 @@
   const installSheetNativeBtn = document.getElementById('installSheetNativeBtn');
   const closeInstallSheetBtn = document.getElementById('closeInstallSheetBtn');
   const dismissInstallSheetBtn = document.getElementById('dismissInstallSheetBtn');
+  const cloudAuthModal = document.getElementById('cloudAuthModal');
+  const closeCloudAuthBtn = document.getElementById('closeCloudAuthBtn');
+  const cloudAuthForm = document.getElementById('cloudAuthForm');
+  const cloudNameWrap = document.getElementById('cloudNameWrap');
+  const cloudNameInput = document.getElementById('cloudNameInput');
+  const cloudEmailInput = document.getElementById('cloudEmailInput');
+  const cloudPassInput = document.getElementById('cloudPassInput');
+  const cloudModalUrlWrap = document.getElementById('cloudModalUrlWrap');
+  const cloudModalUrlInput = document.getElementById('cloudModalUrlInput');
+  const cloudAuthError = document.getElementById('cloudAuthError');
+  const cloudAuthSubmitBtn = document.getElementById('cloudAuthSubmitBtn');
+  let cloudAuthMode = 'login';
 
   const state = {
     view: 'home', // 'login' | 'home' | 'practice' | 'challenges' | 'mantras' | 'history' | 'settings'
@@ -198,6 +212,7 @@
       headerLangBtn.textContent = meta.short;
       headerLangBtn.title = `${meta.label} — tap to switch`;
     }
+    if (shankhBtn) shankhBtn.title = t('shankhTitle');
     if (miniOpenPracticeBtn) miniOpenPracticeBtn.textContent = t('miniReturn');
   }
 
@@ -419,6 +434,8 @@
     setTimeout(() => input.focus(), 60);
     input.addEventListener('input', () => { err.hidden = true; });
     importBtn.onclick = triggerImportJson;
+    const cloudLoginBtn = document.getElementById('cloudLoginOnboardingBtn');
+    if (cloudLoginBtn) cloudLoginBtn.onclick = () => openCloudAuthModal('login');
 
     form.onsubmit = e => {
       e.preventDefault();
@@ -776,6 +793,11 @@
       const firstM = getSessionMantras()[0];
       const startBtn = document.getElementById('startChantingBtn');
       if (startBtn && firstM) startBtn.textContent = `Begin ${firstM.title} →`;
+      const prepShankhBtn = document.getElementById('prepShankhBtn');
+      if (prepShankhBtn) {
+        prepShankhBtn.textContent = `🐚 ${t('shankhBtnLabel')}`;
+        prepShankhBtn.onclick = triggerShankhNaad;
+      }
       const cancelBtn = document.getElementById('cancelPrepBtn');
       if (cancelBtn) cancelBtn.textContent = t('prepReturnHome');
       startBtn.onclick = () => {
@@ -2824,7 +2846,7 @@
     if (sH1) sH1.textContent = t('sPageTitle');
     if (sP) sP.textContent = t('sPageDesc');
     const secHeads = screenEl.querySelectorAll('.settings-section h3');
-    const secKeys = ['sProfile', 'sChanting', 'sAudio', 'sAppearance', 'sApplication', 'sDataBackup'];
+    const secKeys = ['sProfile', 'sChanting', 'sAudio', 'sAppearance', 'sApplication', 'sCloudTitle', 'sDataBackup'];
     secHeads.forEach((h, i) => { if (secKeys[i]) h.textContent = t(secKeys[i]); });
     const data = Storage.getHistory();
     const p = state.prefs;
@@ -2981,6 +3003,8 @@
     document.getElementById('testBellBtn').onclick = () => {
       AudioEngine.bell(true);
     };
+    const testShankhBtn = document.getElementById('testShankhBtn');
+    if (testShankhBtn) testShankhBtn.onclick = triggerShankhNaad;
 
     // Appearance
     const deityTog = document.getElementById('setDeityBgToggle');
@@ -3027,6 +3051,79 @@
         showToast(`✓ Nitya Sadhana v${APP_VERSION} is up to date`);
       }
     };
+
+    // Cloud Sync & Multi-Device Account
+    const syncCloudSettingsCard = () => {
+      const sess = Cloud ? Cloud.getSession() : null;
+      const titleEl = document.getElementById('setCloudAccountTitle');
+      const subEl = document.getElementById('setCloudAccountSub');
+      const badgeEl = document.getElementById('setCloudBadge');
+      const signInBtn = document.getElementById('setCloudSignInBtn');
+      const syncNowBtn = document.getElementById('setCloudSyncNowBtn');
+      const signOutBtn = document.getElementById('setCloudSignOutBtn');
+      const urlInp = document.getElementById('setCloudUrlInput');
+      if (urlInp && Cloud) urlInp.value = Cloud.getApiUrl();
+      if (sess) {
+        if (titleEl) titleEl.textContent = sess.email;
+        const last = sess.lastSyncAt ? Storage.formatTime(Date.parse(sess.lastSyncAt) || Date.now()) : 'Just now';
+        if (subEl) subEl.textContent = `Multi-device cloud sync active • Last synced ${last}`;
+        if (badgeEl) badgeEl.textContent = 'Synced ✓';
+        if (signInBtn) signInBtn.hidden = true;
+        if (syncNowBtn) { syncNowBtn.hidden = false; syncNowBtn.textContent = t('sCloudSyncNow'); }
+        if (signOutBtn) { signOutBtn.hidden = false; signOutBtn.textContent = t('sCloudSignOut'); }
+      } else {
+        if (titleEl) titleEl.textContent = 'Local-Only Guest Mode';
+        if (subEl) subEl.textContent = 'Sign in with email to sync streaks, mantras & challenges across desktop and mobile.';
+        if (badgeEl) badgeEl.textContent = 'Local';
+        if (signInBtn) { signInBtn.hidden = false; signInBtn.textContent = t('sCloudSignInBtn'); }
+        if (syncNowBtn) syncNowBtn.hidden = true;
+        if (signOutBtn) signOutBtn.hidden = true;
+      }
+    };
+    syncCloudSettingsCard();
+
+    const setCloudSignInBtn = document.getElementById('setCloudSignInBtn');
+    const setCloudSyncNowBtn = document.getElementById('setCloudSyncNowBtn');
+    const setCloudSignOutBtn = document.getElementById('setCloudSignOutBtn');
+    const setCloudSaveUrlBtn = document.getElementById('setCloudSaveUrlBtn');
+    if (setCloudSignInBtn) setCloudSignInBtn.onclick = () => openCloudAuthModal('login');
+    if (setCloudSyncNowBtn) {
+      setCloudSyncNowBtn.onclick = async () => {
+        try {
+          showToast('☁️ Syncing with Zoho Catalyst…');
+          await Cloud.pullAndMerge();
+          await Cloud.pushNow();
+          state.prefs = { ...Storage.getHistory().user.preferences };
+          applyAppPreferences();
+          syncSidebarProfile();
+          syncCloudSettingsCard();
+          refreshSettingsJsonPreview();
+          showToast('✓ Synced across devices');
+        } catch (err) {
+          showToast(err && err.message ? err.message : 'Sync failed');
+        }
+      };
+    }
+    if (setCloudSignOutBtn) {
+      setCloudSignOutBtn.onclick = () => {
+        Cloud.logout();
+        syncCloudSettingsCard();
+        showToast('Signed out — local data kept safely on this device');
+      };
+    }
+    if (setCloudSaveUrlBtn) {
+      setCloudSaveUrlBtn.onclick = async () => {
+        const val = document.getElementById('setCloudUrlInput').value.trim();
+        Cloud.setApiUrl(val);
+        if (!val) { showToast('Cleared custom Catalyst URL'); return; }
+        try {
+          await Cloud.testConnection();
+          showToast('✓ Connected to Zoho Catalyst sync server!');
+        } catch (err) {
+          showToast(`Saved URL (test failed: ${err && err.message ? err.message : 'unreachable'})`);
+        }
+      };
+    }
 
     // Data & Backup
     document.getElementById('downloadJsonBtn').onclick = downloadHistoryJson;
@@ -3236,6 +3333,35 @@
     };
   }
 
+  function triggerShankhNaad() {
+    AudioEngine.ensureAudioCtx();
+    const started = AudioEngine.playShankh({
+      onStart: () => {
+        if (shankhBtn) {
+          shankhBtn.classList.add('shankh-ringing');
+          shankhBtn.setAttribute('aria-pressed', 'true');
+        }
+        vibrate([18, 30, 18]);
+        showToast(t('shankhPlayingToast'));
+      },
+      onEnd: () => {
+        if (shankhBtn) {
+          shankhBtn.classList.remove('shankh-ringing');
+          shankhBtn.setAttribute('aria-pressed', 'false');
+        }
+      },
+    });
+    if (!started && shankhBtn) {
+      shankhBtn.classList.remove('shankh-ringing');
+      shankhBtn.setAttribute('aria-pressed', 'false');
+    }
+  }
+
+  if (shankhBtn) {
+    shankhBtn.title = t('shankhTitle');
+    shankhBtn.onclick = triggerShankhNaad;
+  }
+
   soundBtn.onclick = () => {
     const next = !state.prefs.ambience;
     savePrefs({ ambience: next });
@@ -3338,6 +3464,84 @@
     return found;
   }
 
+  function openCloudAuthModal(mode = 'login') {
+    if (!cloudAuthModal) return;
+    cloudAuthMode = mode === 'register' ? 'register' : 'login';
+    const paintAuthMode = () => {
+      const isReg = cloudAuthMode === 'register';
+      document.querySelectorAll('#cloudAuthModeTabs .lang-choice-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.authmode === cloudAuthMode);
+      });
+      if (cloudNameWrap) cloudNameWrap.hidden = !isReg;
+      if (cloudNameInput && isReg && !cloudNameInput.value) {
+        cloudNameInput.value = Storage.getHistory().user.name || '';
+      }
+      if (cloudAuthSubmitBtn) cloudAuthSubmitBtn.textContent = isReg ? 'Create Account & Sync' : 'Sign In & Sync';
+      if (cloudPassInput) cloudPassInput.autocomplete = isReg ? 'new-password' : 'current-password';
+      if (cloudAuthError) cloudAuthError.hidden = true;
+      const hasUrl = Boolean(Cloud && Cloud.getApiUrl());
+      if (cloudModalUrlWrap) cloudModalUrlWrap.hidden = hasUrl;
+      if (cloudModalUrlInput) cloudModalUrlInput.value = (Cloud && Cloud.getApiUrl()) || '';
+    };
+    paintAuthMode();
+    document.querySelectorAll('#cloudAuthModeTabs .lang-choice-btn').forEach(b => {
+      b.onclick = () => { cloudAuthMode = b.dataset.authmode; paintAuthMode(); };
+    });
+    cloudAuthModal.hidden = false;
+    setTimeout(() => cloudEmailInput && cloudEmailInput.focus(), 50);
+  }
+
+  function closeCloudAuthModal() {
+    if (cloudAuthModal) cloudAuthModal.hidden = true;
+  }
+
+  if (closeCloudAuthBtn) closeCloudAuthBtn.onclick = closeCloudAuthModal;
+  if (cloudAuthModal) {
+    cloudAuthModal.onclick = e => { if (e.target === cloudAuthModal) closeCloudAuthModal(); };
+  }
+  if (cloudAuthForm) {
+    cloudAuthForm.onsubmit = async e => {
+      e.preventDefault();
+      if (cloudAuthError) cloudAuthError.hidden = true;
+      if (cloudModalUrlInput && !cloudModalUrlWrap.hidden && cloudModalUrlInput.value.trim()) {
+        Cloud.setApiUrl(cloudModalUrlInput.value.trim());
+      }
+      const email = cloudEmailInput.value.trim();
+      const password = cloudPassInput.value;
+      const name = cloudNameInput ? cloudNameInput.value.trim() : '';
+      if (!email || !password) {
+        cloudAuthError.textContent = 'Please enter your email and password.';
+        cloudAuthError.hidden = false;
+        return;
+      }
+      cloudAuthSubmitBtn.disabled = true;
+      try {
+        if (cloudAuthMode === 'register') {
+          await Cloud.register({ email, password, name });
+          showToast('✓ Account created & data synced to Zoho Catalyst!');
+        } else {
+          const { merged } = await Cloud.login({ email, password });
+          state.prefs = { ...merged.user.preferences };
+          applyAppPreferences();
+          showToast('✓ Signed in & synced across devices!');
+        }
+        syncSidebarProfile();
+        closeCloudAuthModal();
+        cloudPassInput.value = '';
+        navigate(state.view === 'login' ? 'home' : state.view);
+      } catch (err) {
+        cloudAuthError.textContent = (err && err.message) ? err.message : 'Authentication failed.';
+        cloudAuthError.hidden = false;
+      } finally {
+        cloudAuthSubmitBtn.disabled = false;
+      }
+    };
+  }
+
+  window.addEventListener('sadhana:saved', () => {
+    if (Cloud && Cloud.isSignedIn()) Cloud.schedulePush(3000);
+  });
+
   if (updateHeaderBtn) updateHeaderBtn.onclick = applyAppUpdate;
   if (applyUpdateBtn) applyUpdateBtn.onclick = applyAppUpdate;
   if (dismissUpdateBtn) dismissUpdateBtn.onclick = () => { if (updateBanner) updateBanner.hidden = true; };
@@ -3347,6 +3551,7 @@
       if (state.session.active) acquireWakeLock();
       checkChallengeReminders();
       checkForAppUpdate();
+      if (Cloud && Cloud.isSignedIn()) Cloud.pullAndMerge().catch(() => {});
     }
   });
 
@@ -3424,6 +3629,16 @@
     syncChallengeDots(data);
     checkChallengeReminders();
     setInterval(checkChallengeReminders, 60000);
+    if (Cloud && Cloud.isSignedIn() && navigator.onLine) {
+      Cloud.pullAndMerge().then(merged => {
+        if (merged) {
+          state.prefs = { ...merged.user.preferences };
+          applyAppPreferences();
+          syncSidebarProfile();
+          if (state.view === 'home') renderHome();
+        }
+      }).catch(() => {});
+    }
 
     if (data.user && data.user.name) {
       const params = new URLSearchParams(window.location.search);

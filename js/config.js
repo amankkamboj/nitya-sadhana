@@ -1,6 +1,8 @@
 /* Nitya Sadhana — Core Configuration, Mantras & Duration Estimator */
 window.NityaConfig = (() => {
-  const APP_VERSION = '2.3.1';
+  const APP_VERSION = '2.4.1';
+  // Paste your deployed Zoho Catalyst Serverless function URL here (see catalyst-backend/SETUP.md)
+  const CLOUD_API_URL = '';
 
   const MODES = {
     quick: [3, 3, 1, 1],
@@ -64,6 +66,7 @@ window.NityaConfig = (() => {
 
   return {
     APP_VERSION,
+    CLOUD_API_URL,
     MODES,
     MANTRAS,
     SANKALPA_VOICE,

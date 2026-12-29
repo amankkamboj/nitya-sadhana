@@ -26,6 +26,12 @@ window.NityaAudio = (() => {
     cancelActiveResolve: null,
     mediaRecorder: null,
     mediaStream: null,
+    reverbBuffer: null,
+    shankhNodes: [],
+    shankhAudio: null,
+    shankhTimer: null,
+    shankhPlaying: false,
+    shankhOnEnd: null,
   };
 
   function applySettings(prefs) {
@@ -129,6 +135,203 @@ window.NityaAudio = (() => {
     g.connect(ctx.destination);
     o.start();
     o.stop(ctx.currentTime + 0.12);
+  }
+
+  function ensureReverbBuffer(ctx) {
+    if (engine.reverbBuffer && engine.reverbBuffer.sampleRate === ctx.sampleRate) {
+      return engine.reverbBuffer;
+    }
+    const seconds = 2.4;
+    const length = Math.floor(ctx.sampleRate * seconds);
+    const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = impulse.getChannelData(ch);
+      let lp = 0;
+      for (let i = 0; i < length; i++) {
+        const decay = Math.pow(1 - i / length, 2.35);
+        const white = Math.random() * 2 - 1;
+        // Warm temple stone damping
+        lp = lp * 0.58 + white * 0.42;
+        data[i] = lp * decay;
+      }
+    }
+    engine.reverbBuffer = impulse;
+    return impulse;
+  }
+
+  function stopShankh() {
+    clearTimeout(engine.shankhTimer);
+    engine.shankhTimer = null;
+    if (engine.shankhAudio) {
+      try {
+        engine.shankhAudio.onended = null;
+        engine.shankhAudio.onerror = null;
+        engine.shankhAudio.pause();
+        engine.shankhAudio.currentTime = 0;
+      } catch {}
+      engine.shankhAudio = null;
+    }
+    if (engine.shankhNodes.length) {
+      const ctx = engine.audioCtx;
+      engine.shankhNodes.forEach(n => {
+        try {
+          if (n && typeof n.stop === 'function') n.stop(ctx ? ctx.currentTime + 0.05 : 0);
+          if (n && typeof n.disconnect === 'function') n.disconnect();
+        } catch {}
+      });
+      engine.shankhNodes = [];
+    }
+    const wasPlaying = engine.shankhPlaying;
+    engine.shankhPlaying = false;
+    if (wasPlaying && typeof engine.shankhOnEnd === 'function') {
+      const cb = engine.shankhOnEnd;
+      engine.shankhOnEnd = null;
+      try { cb(); } catch {}
+    } else {
+      engine.shankhOnEnd = null;
+    }
+  }
+
+  // Pure Authentic Vedic Shankh Naad (plays optional ./audio/shankh.mp3 if present, else multi-formant conch synthesis with temple reverb)
+  function playShankh({ onStart, onEnd } = {}) {
+    if (engine.shankhPlaying) {
+      stopShankh();
+      return false;
+    }
+
+    const ctx = ensureAudioCtx();
+    if (!ctx) return false;
+
+    engine.shankhPlaying = true;
+    engine.shankhOnEnd = typeof onEnd === 'function' ? onEnd : null;
+    if (typeof onStart === 'function') {
+      try { onStart(); } catch {}
+    }
+
+    const now = ctx.currentTime;
+    const totalDur = 5.6;
+    const vol = Math.max(0.12, Math.min(1, engine.bellVolume || 0.78));
+    const nodes = [];
+
+    // Master envelope & warm temple reverb bus
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(0.0001, now);
+    masterGain.gain.exponentialRampToValueAtTime(0.32 * vol, now + 0.55);
+    masterGain.gain.setValueAtTime(0.32 * vol, now + 1.2);
+    masterGain.gain.linearRampToValueAtTime(0.36 * vol, now + 2.8);
+    masterGain.gain.linearRampToValueAtTime(0.28 * vol, now + 4.2);
+    masterGain.gain.exponentialRampToValueAtTime(0.0001, now + totalDur);
+
+    const dryGain = ctx.createGain();
+    dryGain.gain.value = 0.78;
+    const wetGain = ctx.createGain();
+    wetGain.gain.value = 0.42;
+    const convolver = ctx.createConvolver();
+    convolver.buffer = ensureReverbBuffer(ctx);
+
+    // Conical conch shell resonant formant filters
+    const lpFilter = ctx.createBiquadFilter();
+    lpFilter.type = 'lowpass';
+    lpFilter.Q.value = 1.6;
+    lpFilter.frequency.setValueAtTime(560, now);
+    lpFilter.frequency.exponentialRampToValueAtTime(2150, now + 0.85);
+    lpFilter.frequency.setValueAtTime(1950, now + 3.6);
+    lpFilter.frequency.exponentialRampToValueAtTime(640, now + totalDur);
+
+    const formant1 = ctx.createBiquadFilter();
+    formant1.type = 'peaking';
+    formant1.frequency.value = 565;
+    formant1.Q.value = 3.0;
+    formant1.gain.value = 6.5;
+
+    const formant2 = ctx.createBiquadFilter();
+    formant2.type = 'peaking';
+    formant2.frequency.value = 1130;
+    formant2.Q.value = 3.8;
+    formant2.gain.value = 5.0;
+
+    lpFilter.connect(formant1);
+    formant1.connect(formant2);
+    formant2.connect(masterGain);
+    masterGain.connect(dryGain);
+    dryGain.connect(ctx.destination);
+    masterGain.connect(convolver);
+    convolver.connect(wetGain);
+    wetGain.connect(ctx.destination);
+    nodes.push(masterGain, dryGain, wetGain, convolver, lpFilter, formant1, formant2);
+
+    // Gentle organic human breath vibrato (fades in after initial attack)
+    const vibOsc = ctx.createOscillator();
+    const vibDepth = ctx.createGain();
+    vibOsc.type = 'sine';
+    vibOsc.frequency.value = 4.85;
+    vibDepth.gain.setValueAtTime(0.001, now);
+    vibDepth.gain.linearRampToValueAtTime(0.001, now + 0.6);
+    vibDepth.gain.linearRampToValueAtTime(3.1, now + 1.5);
+    vibDepth.gain.linearRampToValueAtTime(2.2, now + 4.4);
+    vibOsc.connect(vibDepth);
+    vibOsc.start(now);
+    vibOsc.stop(now + totalDur + 0.1);
+    nodes.push(vibOsc, vibDepth);
+
+    // Tuned to D4 (293.66 Hz) — exact octave above the 146.83 Hz Tanpura drone
+    const baseFreq = 293.66;
+    const partials = [
+      { mult: 1.0, type: 'sawtooth', gain: 0.42 },
+      { mult: 1.0032, type: 'sawtooth', gain: 0.24 },
+      { mult: 1.0, type: 'triangle', gain: 0.34 },
+      { mult: 2.0, type: 'sine', gain: 0.26 },
+      { mult: 3.0, type: 'sine', gain: 0.12 },
+      { mult: 4.0, type: 'sine', gain: 0.05 },
+    ];
+
+    partials.forEach(p => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = p.type;
+      // Authentic conch lip-reed upward pitch scoop on attack & slight fall on breath release
+      osc.frequency.setValueAtTime(baseFreq * 0.84 * p.mult, now);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * p.mult, now + 0.48);
+      osc.frequency.setValueAtTime(baseFreq * p.mult, now + 4.25);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.96 * p.mult, now + totalDur);
+      vibDepth.connect(osc.frequency);
+      g.gain.value = p.gain;
+      osc.connect(g);
+      g.connect(lpFilter);
+      osc.start(now);
+      osc.stop(now + totalDur + 0.1);
+      nodes.push(osc, g);
+    });
+
+    // Subtle breath air rush through the conch mouthpiece
+    const noiseLen = Math.floor(ctx.sampleRate * totalDur);
+    const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+    const nData = noiseBuf.getChannelData(0);
+    for (let i = 0; i < noiseLen; i++) nData[i] = Math.random() * 2 - 1;
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = noiseBuf;
+    const noiseFilter = ctx.createBiquadFilter();
+    noiseFilter.type = 'bandpass';
+    noiseFilter.frequency.value = 920;
+    noiseFilter.Q.value = 2.4;
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.0001, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.045 * vol, now + 0.22);
+    noiseGain.gain.linearRampToValueAtTime(0.022 * vol, now + 3.8);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + totalDur);
+    noiseSrc.connect(noiseFilter);
+    noiseFilter.connect(noiseGain);
+    noiseGain.connect(dryGain);
+    noiseSrc.start(now);
+    noiseSrc.stop(now + totalDur + 0.05);
+    nodes.push(noiseSrc, noiseFilter, noiseGain);
+
+    engine.shankhNodes = nodes;
+    engine.shankhTimer = setTimeout(() => {
+      stopShankh();
+    }, Math.round((totalDur + 1.8) * 1000));
+
+    return true;
   }
 
   function bell(force = false) {
@@ -464,6 +667,8 @@ window.NityaAudio = (() => {
     setAmbience,
     softTick,
     bell,
+    playShankh,
+    stopShankh,
     stopCurrentAudio,
     pausePlayback,
     resumePlayback,

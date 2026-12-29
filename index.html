@@ -40,6 +40,13 @@
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
           <span data-i18n="installBtn">Install</span>
         </button>
+        <button type="button" class="header-icon-btn shankh-btn" id="shankhBtn" aria-label="Play sacred Vedic Shankh" title="Blow Sacred Shankh (शंखनाद)" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18.8 5.2c1.4 1.4 1.2 4.1-.6 6.8-2 3-5.2 5.4-8.8 6.5-2.1.6-4.1.4-5.1-.6-.9-.9-.9-2.7.2-4.7 1.4-2.5 4.2-5.4 7.7-7.1 2.7-1.3 5.2-2.2 6.6-.9z"/>
+            <path d="M11.6 11.6c1.5-1.4 3.4-2 4.5-1.1 1 .8.8 2.6-.5 4-1.2 1.3-3 2-4.2 1.3-.9-.5-.9-1.8 0-2.7.7-.7 1.7-.9 2.3-.4"/>
+            <path d="M4.2 18.2l-1.5 1.5"/>
+          </svg>
+        </button>
         <button type="button" class="header-icon-btn" id="soundBtn" aria-label="Toggle ambient audio" title="Ambience Audio" aria-pressed="true">
           <svg class="icon-sound-on" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
           <svg class="icon-sound-off" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" hidden><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
@@ -166,6 +173,45 @@
     <input type="file" id="jsonFileInput" accept=".json,application/json" hidden />
     <input type="file" id="seqAudioFileInput" accept="audio/*" hidden />
 
+    <!-- Cloud Auth & Multi-Device Sync Modal -->
+    <div class="sheet-backdrop" id="cloudAuthModal" hidden role="dialog" aria-modal="true" aria-labelledby="cloudAuthTitle">
+      <div class="install-sheet">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="install-sheet-head">
+          <div class="home-ch-icon" aria-hidden="true">☁️</div>
+          <div class="install-sheet-title-wrap">
+            <h2 id="cloudAuthTitle">Cloud Sync &amp; Account</h2>
+            <p>Sync streaks, mantras &amp; challenges across all your devices</p>
+          </div>
+          <button type="button" class="sheet-close-btn" id="closeCloudAuthBtn" aria-label="Close">✕</button>
+        </div>
+        <div class="lang-choice-row" style="grid-template-columns:1fr 1fr" id="cloudAuthModeTabs">
+          <button type="button" class="lang-choice-btn active" data-authmode="login">Sign In</button>
+          <button type="button" class="lang-choice-btn" data-authmode="register">Create Account</button>
+        </div>
+        <form id="cloudAuthForm" class="custom-mantra-form" novalidate>
+          <div class="cm-field" id="cloudNameWrap" hidden>
+            <label class="field-label" for="cloudNameInput">Your Name</label>
+            <input type="text" id="cloudNameInput" class="text-input compact" placeholder="e.g. Aman" maxlength="60" autocomplete="name" />
+          </div>
+          <div class="cm-field">
+            <label class="field-label" for="cloudEmailInput">Email Address *</label>
+            <input type="email" id="cloudEmailInput" class="text-input compact" placeholder="you@example.com" autocomplete="email" required />
+          </div>
+          <div class="cm-field">
+            <label class="field-label" for="cloudPassInput">Password *</label>
+            <input type="password" id="cloudPassInput" class="text-input compact" placeholder="Minimum 6 characters" minlength="6" autocomplete="current-password" required />
+          </div>
+          <div class="cm-field" id="cloudModalUrlWrap" hidden>
+            <label class="field-label" for="cloudModalUrlInput">Zoho Catalyst Sync URL *</label>
+            <input type="url" id="cloudModalUrlInput" class="text-input compact" placeholder="https://...catalystserverless.in/server/sadhana_sync" />
+          </div>
+          <div class="form-error" id="cloudAuthError" hidden></div>
+          <button type="submit" class="gold-cta-btn full-width" id="cloudAuthSubmitBtn">Sign In &amp; Sync</button>
+        </form>
+      </div>
+    </div>
+
     <!-- Native Mobile PWA Install Bottom Sheet -->
     <div class="sheet-backdrop" id="installSheetModal" hidden role="dialog" aria-modal="true" aria-labelledby="installSheetTitle">
       <div class="install-sheet">
@@ -224,7 +270,8 @@
           <button type="button" class="ghost-btn full-width" id="cancelEditNameBtn" hidden>Cancel</button>
         </form>
 
-        <div class="login-footer">
+        <div class="login-footer" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+          <button type="button" class="secondary-btn small-btn" id="cloudLoginOnboardingBtn">☁️ Sign In with Email</button>
           <button type="button" class="ghost-btn small-btn" id="importJsonLoginBtn">⬆ Restore Existing JSON Backup</button>
         </div>
       </div>
@@ -398,6 +445,7 @@
         </div>
         <div class="prep-actions">
           <button type="button" class="gold-cta-btn" id="startChantingBtn">Begin Shri Ganesh Mantra →</button>
+          <button type="button" class="secondary-btn" id="prepShankhBtn">🐚 Shankh Naad</button>
           <button type="button" class="ghost-btn" id="cancelPrepBtn">Return Home</button>
         </div>
       </div>
@@ -1039,6 +1087,7 @@
           <div class="setting-btn-row">
             <button type="button" class="ghost-btn small-btn" id="testChantBtn">▶ Test Chant Audio</button>
             <button type="button" class="ghost-btn small-btn" id="testBellBtn">🔔 Test Temple Bell</button>
+            <button type="button" class="ghost-btn small-btn" id="testShankhBtn">🐚 Test Shankh Naad</button>
           </div>
         </div>
 
@@ -1095,13 +1144,39 @@
           <div class="setting-row">
             <div class="setting-label">
               <strong>Version &amp; Updates</strong>
-              <span id="setAppVersion">Nitya Sadhana v2.3.1</span>
+              <span id="setAppVersion">Nitya Sadhana v2.4.1</span>
             </div>
             <button type="button" class="ghost-btn small-btn" id="checkUpdateBtn">Check Update</button>
           </div>
           <p class="about-note">
             <strong>Nitya Sadhana (नित्य साधना)</strong> is an offline-first standalone devotional app designed around <em>Prayer → Sankalpa → Karma</em>. All personal records stay privately on your device.
           </p>
+        </div>
+
+        <!-- Cloud Sync & Multi-Device Account -->
+        <div class="card settings-section">
+          <h3 id="setCloudHeading">Cloud Sync &amp; Multi-Device</h3>
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong id="setCloudAccountTitle">Local-Only Guest Mode</strong>
+              <span id="setCloudAccountSub">Sign in with email to sync streaks, mantras &amp; challenges across desktop and mobile.</span>
+            </div>
+            <span class="status-badge" id="setCloudBadge">Local</span>
+          </div>
+          <div class="setting-btn-row">
+            <button type="button" class="gold-cta-btn small-cta small-btn" id="setCloudSignInBtn">☁️ Sign In / Create Account</button>
+            <button type="button" class="secondary-btn small-btn" id="setCloudSyncNowBtn" hidden>↻ Sync Now</button>
+            <button type="button" class="ghost-btn small-btn danger-btn" id="setCloudSignOutBtn" hidden>Sign Out</button>
+          </div>
+          <details class="raw-json-details">
+            <summary>Catalyst Backend URL Configuration</summary>
+            <div style="display:grid;gap:8px;margin-top:10px">
+              <input type="url" id="setCloudUrlInput" class="text-input compact" placeholder="https://...catalystserverless.in/server/sadhana_sync" />
+              <div class="setting-btn-row">
+                <button type="button" class="secondary-btn small-btn" id="setCloudSaveUrlBtn">Save &amp; Test Connection</button>
+              </div>
+            </div>
+          </details>
         </div>
 
         <!-- Data & Backup -->
@@ -1130,6 +1205,7 @@
   <script src="js/ai-engine.js" defer></script>
   <script src="js/config.js" defer></script>
   <script src="js/storage.js" defer></script>
+  <script src="js/cloud.js" defer></script>
   <script src="js/audio.js" defer></script>
   <script src="app.js" defer></script>
 </body>

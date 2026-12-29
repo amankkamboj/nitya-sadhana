@@ -1,4 +1,4 @@
-const CACHE = 'nitya-sadhana-v2.3.1';
+const CACHE = 'nitya-sadhana-v2.4.1';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const ASSETS = [
   './js/ai-engine.js',
   './js/config.js',
   './js/storage.js',
+  './js/cloud.js',
   './js/audio.js',
   './manifest.webmanifest',
   './icons/icon.svg',
