@@ -1,8 +1,8 @@
 /* Nitya Sadhana — Core Configuration, Mantras & Duration Estimator */
 window.NityaConfig = (() => {
-  const APP_VERSION = '2.4.1';
-  // Paste your deployed Zoho Catalyst Serverless function URL here (see catalyst-backend/SETUP.md)
-  const CLOUD_API_URL = '';
+  const APP_VERSION = '2.5.0';
+  // Live Zoho Catalyst Serverless function URL for Email Auth & Batch Cloud Sync
+  const CLOUD_API_URL = 'https://presadhanaapp-60095751571.development.catalystserverless.in/server/sadhana_sync';
 
   const MODES = {
     quick: [3, 3, 1, 1],

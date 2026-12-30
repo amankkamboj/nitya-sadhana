@@ -18,6 +18,8 @@
   const fullscreenBtn = document.getElementById('fullscreenBtn');
   const headerSettingsBtn = document.getElementById('headerSettingsBtn');
   const headerLangBtn = document.getElementById('headerLangBtn');
+  const cloudSyncHeaderBtn = document.getElementById('cloudSyncHeaderBtn');
+  const cloudSyncHeaderLabel = document.getElementById('cloudSyncHeaderLabel');
   const updateHeaderBtn = document.getElementById('updateHeaderBtn');
   const updateBanner = document.getElementById('updateBanner');
   const updateBannerText = document.getElementById('updateBannerText');
@@ -1465,6 +1467,7 @@
 
     const saved = Storage.saveHistory(data);
     syncChallengeDots(saved);
+    if (Cloud && Cloud.isSignedIn()) Cloud.maybeAutoBatchSync('session_complete');
     if (checkedChallenges.length) {
       const finished = checkedChallenges.find(x => x.justFinished);
       if (finished) {
@@ -3061,16 +3064,33 @@
       const signInBtn = document.getElementById('setCloudSignInBtn');
       const syncNowBtn = document.getElementById('setCloudSyncNowBtn');
       const signOutBtn = document.getElementById('setCloudSignOutBtn');
+      const modeRow = document.getElementById('setCloudModeRow');
+      const modeSel = document.getElementById('setCloudSyncMode');
+      const pendingText = document.getElementById('setCloudPendingText');
       const urlInp = document.getElementById('setCloudUrlInput');
       if (urlInp && Cloud) urlInp.value = Cloud.getApiUrl();
       if (sess) {
+        const pending = Cloud.getPendingCount();
         if (titleEl) titleEl.textContent = sess.email;
         const last = sess.lastSyncAt ? Storage.formatTime(Date.parse(sess.lastSyncAt) || Date.now()) : 'Just now';
-        if (subEl) subEl.textContent = `Multi-device cloud sync active • Last synced ${last}`;
-        if (badgeEl) badgeEl.textContent = 'Synced ✓';
+        if (subEl) subEl.textContent = `Multi-device batch sync active • Last synced ${last}`;
+        if (badgeEl) badgeEl.textContent = pending > 0 ? `${pending} Pending` : 'Synced ✓';
         if (signInBtn) signInBtn.hidden = true;
         if (syncNowBtn) { syncNowBtn.hidden = false; syncNowBtn.textContent = t('sCloudSyncNow'); }
         if (signOutBtn) { signOutBtn.hidden = false; signOutBtn.textContent = t('sCloudSignOut'); }
+        if (modeRow) modeRow.hidden = false;
+        if (modeSel) {
+          modeSel.value = Cloud.getSyncMode();
+          modeSel.onchange = () => {
+            Cloud.setSyncMode(modeSel.value);
+            showToast(`✓ Sync mode: ${modeSel.options[modeSel.selectedIndex].text}`);
+          };
+        }
+        if (pendingText) {
+          pendingText.textContent = pending > 0
+            ? `${pending} offline change${pending === 1 ? '' : 's'} queued for batch sync`
+            : 'All offline changes synced';
+        }
       } else {
         if (titleEl) titleEl.textContent = 'Local-Only Guest Mode';
         if (subEl) subEl.textContent = 'Sign in with email to sync streaks, mantras & challenges across desktop and mobile.';
@@ -3078,6 +3098,7 @@
         if (signInBtn) { signInBtn.hidden = false; signInBtn.textContent = t('sCloudSignInBtn'); }
         if (syncNowBtn) syncNowBtn.hidden = true;
         if (signOutBtn) signOutBtn.hidden = true;
+        if (modeRow) modeRow.hidden = true;
       }
     };
     syncCloudSettingsCard();
@@ -3089,19 +3110,9 @@
     if (setCloudSignInBtn) setCloudSignInBtn.onclick = () => openCloudAuthModal('login');
     if (setCloudSyncNowBtn) {
       setCloudSyncNowBtn.onclick = async () => {
-        try {
-          showToast('☁️ Syncing with Zoho Catalyst…');
-          await Cloud.pullAndMerge();
-          await Cloud.pushNow();
-          state.prefs = { ...Storage.getHistory().user.preferences };
-          applyAppPreferences();
-          syncSidebarProfile();
-          syncCloudSettingsCard();
-          refreshSettingsJsonPreview();
-          showToast('✓ Synced across devices');
-        } catch (err) {
-          showToast(err && err.message ? err.message : 'Sync failed');
-        }
+        await triggerManualBatchSync();
+        syncCloudSettingsCard();
+        refreshSettingsJsonPreview();
       };
     }
     if (setCloudSignOutBtn) {
@@ -3538,8 +3549,49 @@
     };
   }
 
+  function syncCloudHeaderPill() {
+    if (!cloudSyncHeaderBtn || !Cloud) return;
+    const signedIn = Cloud.isSignedIn();
+    cloudSyncHeaderBtn.hidden = !signedIn;
+    if (!signedIn) return;
+    const pending = Cloud.getPendingCount();
+    cloudSyncHeaderBtn.classList.toggle('has-pending', pending > 0);
+    if (cloudSyncHeaderLabel) {
+      if (!navigator.onLine) cloudSyncHeaderLabel.textContent = pending > 0 ? `${pending}` : 'Offline';
+      else cloudSyncHeaderLabel.textContent = pending > 0 ? `${pending}` : '✓';
+    }
+    cloudSyncHeaderBtn.title = pending > 0
+      ? `${pending} unsynced change(s) — tap to batch sync now`
+      : 'Synced with Zoho Catalyst — tap to sync now';
+  }
+
+  async function triggerManualBatchSync() {
+    if (!Cloud || !Cloud.isSignedIn()) return;
+    if (!navigator.onLine) {
+      showToast('Offline — changes stay saved locally until you reconnect');
+      return;
+    }
+    try {
+      showToast('☁️ Batch syncing with Zoho Catalyst…');
+      const res = await Cloud.batchSyncNow({ force: true });
+      if (res && res.merged) {
+        state.prefs = { ...res.merged.user.preferences };
+        applyAppPreferences();
+        syncSidebarProfile();
+        syncChallengeDots(res.merged);
+      }
+      syncCloudHeaderPill();
+      showToast('✓ All devices synced');
+    } catch (err) {
+      showToast(err && err.message ? err.message : 'Sync failed');
+    }
+  }
+
+  if (cloudSyncHeaderBtn) cloudSyncHeaderBtn.onclick = triggerManualBatchSync;
+  if (Cloud) Cloud.onStatusChange(syncCloudHeaderPill);
+
   window.addEventListener('sadhana:saved', () => {
-    if (Cloud && Cloud.isSignedIn()) Cloud.schedulePush(3000);
+    if (Cloud && Cloud.isSignedIn()) Cloud.markPending();
   });
 
   if (updateHeaderBtn) updateHeaderBtn.onclick = applyAppUpdate;
@@ -3551,7 +3603,7 @@
       if (state.session.active) acquireWakeLock();
       checkChallengeReminders();
       checkForAppUpdate();
-      if (Cloud && Cloud.isSignedIn()) Cloud.pullAndMerge().catch(() => {});
+      if (Cloud && Cloud.isSignedIn()) Cloud.maybeAutoBatchSync('visibility');
     }
   });
 
@@ -3577,6 +3629,8 @@
   window.addEventListener('online', () => {
     updateOnlineStatus();
     checkForAppUpdate();
+    syncCloudHeaderPill();
+    if (Cloud && Cloud.isSignedIn()) Cloud.maybeAutoBatchSync('online');
   });
   window.addEventListener('offline', updateOnlineStatus);
 
@@ -3627,17 +3681,11 @@
     syncSidebarProfile();
     syncInstallUI();
     syncChallengeDots(data);
+    syncCloudHeaderPill();
     checkChallengeReminders();
     setInterval(checkChallengeReminders, 60000);
     if (Cloud && Cloud.isSignedIn() && navigator.onLine) {
-      Cloud.pullAndMerge().then(merged => {
-        if (merged) {
-          state.prefs = { ...merged.user.preferences };
-          applyAppPreferences();
-          syncSidebarProfile();
-          if (state.view === 'home') renderHome();
-        }
-      }).catch(() => {});
+      Cloud.maybeAutoBatchSync('startup');
     }
 
     if (data.user && data.user.name) {

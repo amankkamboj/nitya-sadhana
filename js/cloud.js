@@ -5,6 +5,8 @@ window.NityaCloud = (() => {
 
   const SESSION_KEY = 'sadhanaCloudSession';
   const API_URL_KEY = 'sadhanaCloudApiUrl';
+  const PENDING_KEY = 'sadhanaCloudPending';
+  const SYNC_MODE_KEY = 'sadhanaCloudSyncMode'; // 'smart' | 'daily' | 'manual'
 
   let pushTimer = null;
   let syncing = false;
@@ -58,8 +60,44 @@ window.NityaCloud = (() => {
     if (typeof fn === 'function') statusListeners.push(fn);
   }
 
+  function getSyncMode() {
+    const m = lsGet(SYNC_MODE_KEY);
+    return (m === 'daily' || m === 'manual') ? m : 'smart';
+  }
+
+  function setSyncMode(mode) {
+    const clean = (mode === 'daily' || mode === 'manual') ? mode : 'smart';
+    lsSet(SYNC_MODE_KEY, clean);
+    notifyListeners();
+    return clean;
+  }
+
+  function getPendingCount() {
+    return Math.max(0, Number(lsGet(PENDING_KEY)) || 0);
+  }
+
+  function markPending() {
+    if (!isSignedIn()) return 0;
+    const next = getPendingCount() + 1;
+    lsSet(PENDING_KEY, String(next));
+    notifyListeners();
+    return next;
+  }
+
+  function clearPending() {
+    lsSet(PENDING_KEY, '0');
+    notifyListeners();
+  }
+
   function notifyListeners() {
-    const info = { signedIn: isSignedIn(), session: getSession(), syncing, apiUrl: getApiUrl() };
+    const info = {
+      signedIn: isSignedIn(),
+      session: getSession(),
+      syncing,
+      apiUrl: getApiUrl(),
+      pendingCount: getPendingCount(),
+      syncMode: getSyncMode(),
+    };
     statusListeners.forEach(fn => { try { fn(info); } catch {} });
   }
 
@@ -292,22 +330,101 @@ window.NityaCloud = (() => {
     }
   }
 
+  async function batchSyncNow({ force = false } = {}) {
+    if (!isSignedIn() || !navigator.onLine || !getApiUrl()) return null;
+    if (syncing) return null;
+    const pending = getPendingCount();
+    if (!force && pending === 0) {
+      const sess = getSession();
+      const lastTs = Date.parse((sess && sess.lastSyncAt) || '') || 0;
+      if (Date.now() - lastTs < 10 * 60 * 1000) return null;
+    }
+    syncing = true;
+    notifyListeners();
+    try {
+      const localData = Storage.getHistory();
+      let merged = localData;
+      let updated = false;
+      try {
+        const res = await apiRequest('/sync/batch', {
+          method: 'POST',
+          auth: true,
+          body: { clientUpdatedAt: localData.user && localData.user.updatedAt, data: localData },
+        });
+        merged = Storage.normalizeHistoryData(res.data || localData);
+        updated = Boolean(res.updated);
+        Storage.saveHistory(merged, { skipCloudNotify: true });
+        const sess = getSession();
+        if (sess) {
+          sess.lastSyncAt = res.updatedAt || new Date().toISOString();
+          saveSession(sess);
+        }
+      } catch (err) {
+        // Graceful fallback if function hasn't been updated with /sync/batch yet
+        if (err && /404|not found/i.test(err.message || '')) {
+          merged = (await pullAndMerge()) || localData;
+          await pushNow();
+          updated = true;
+        } else {
+          throw err;
+        }
+      }
+      clearPending();
+      return { merged, updated };
+    } finally {
+      syncing = false;
+      notifyListeners();
+    }
+  }
+
+  function maybeAutoBatchSync(trigger = 'startup') {
+    if (!isSignedIn() || !navigator.onLine || !getApiUrl()) return;
+    const mode = getSyncMode();
+    if (mode === 'manual') return;
+    const pending = getPendingCount();
+    const sess = getSession();
+    const lastTs = Date.parse((sess && sess.lastSyncAt) || '') || 0;
+    const elapsedMs = Date.now() - lastTs;
+
+    if (mode === 'daily') {
+      if (pending > 0 && elapsedMs >= 24 * 60 * 60 * 1000) {
+        batchSyncNow({ force: true }).catch(() => {});
+      }
+      return;
+    }
+
+    // Smart Batch mode: sync once after session completion, or on startup/online when pending or stale
+    if (trigger === 'session_complete') {
+      clearTimeout(pushTimer);
+      pushTimer = setTimeout(() => {
+        batchSyncNow({ force: true }).catch(() => {});
+      }, 1500);
+    } else if (pending > 0 || elapsedMs >= 15 * 60 * 1000) {
+      batchSyncNow({ force: pending > 0 }).catch(() => {});
+    }
+  }
+
   function schedulePush(delayMs = 3000) {
-    if (!isSignedIn() || !getApiUrl()) return;
-    clearTimeout(pushTimer);
-    pushTimer = setTimeout(() => {
-      pushNow().catch(() => {});
-    }, delayMs);
+    markPending();
+    if (getSyncMode() === 'manual') return;
+    // In smart/daily batch mode, edits stay queued until session completion or manual Sync Now
+    void delayMs;
   }
 
   function logout() {
     clearTimeout(pushTimer);
+    lsRemove(PENDING_KEY);
     saveSession(null);
   }
 
   return {
     getApiUrl,
     setApiUrl,
+    getSyncMode,
+    setSyncMode,
+    getPendingCount,
+    markPending,
+    clearPending,
     getSession,
     isSignedIn,
     onStatusChange,
@@ -317,6 +434,8 @@ window.NityaCloud = (() => {
     login,
     pullAndMerge,
     pushNow,
+    batchSyncNow,
+    maybeAutoBatchSync,
     schedulePush,
     logout,
   };

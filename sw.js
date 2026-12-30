@@ -1,4 +1,4 @@
-const CACHE = 'nitya-sadhana-v2.4.1';
+const CACHE = 'nitya-sadhana-v2.5.0';
 const ASSETS = [
   './',
   './index.html',

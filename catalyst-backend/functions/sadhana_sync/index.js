@@ -130,6 +130,107 @@ function safeParseJson(str) {
   try { return JSON.parse(str); } catch { return null; }
 }
 
+function hashPayload(obj) {
+  return crypto.createHash('sha256').update(JSON.stringify(obj || {})).digest('hex');
+}
+
+function mergeServerAndClient(serverData, clientData) {
+  if (!serverData || typeof serverData !== 'object') return clientData || {};
+  if (!clientData || typeof clientData !== 'object') return serverData;
+
+  const sTs = Date.parse((serverData.user && serverData.user.updatedAt) || '') || 0;
+  const cTs = Date.parse((clientData.user && clientData.user.updatedAt) || '') || 0;
+  const preferClient = cTs >= sTs;
+
+  const mergedDays = { ...(serverData.days || {}) };
+  for (const [k, cv] of Object.entries(clientData.days || {})) {
+    const sv = mergedDays[k];
+    if (!sv) {
+      mergedDays[k] = { ...cv };
+    } else {
+      mergedDays[k] = {
+        prayers: Math.max(Number(sv.prayers) || 0, Number(cv.prayers) || 0),
+        chants: Math.max(Number(sv.chants) || 0, Number(cv.chants) || 0),
+        mode: (cv.ts || 0) >= (sv.ts || 0) ? (cv.mode || sv.mode) : (sv.mode || cv.mode),
+        userName: cv.userName || sv.userName,
+        ts: Math.max(Number(sv.ts) || 0, Number(cv.ts) || 0),
+      };
+    }
+  }
+
+  const histMap = new Map();
+  [...(clientData.history || []), ...(serverData.history || [])].forEach(item => {
+    if (!item) return;
+    const sig = `${item.timestamp || item.date}|${item.mode}|${item.totalChants}`;
+    if (!histMap.has(sig)) histMap.set(sig, item);
+  });
+  const mergedHistory = [...histMap.values()]
+    .sort((a, b) => (Date.parse(b.timestamp || '') || 0) - (Date.parse(a.timestamp || '') || 0))
+    .slice(0, 365);
+
+  const mergedPrayerCounts = { ...(serverData.prayerCounts || {}) };
+  for (const [k, cv] of Object.entries(clientData.prayerCounts || {})) {
+    const sv = mergedPrayerCounts[k];
+    if (!sv) {
+      mergedPrayerCounts[k] = { ...cv };
+    } else {
+      mergedPrayerCounts[k] = {
+        title: cv.title || sv.title,
+        completed: Math.max(Number(sv.completed) || 0, Number(cv.completed) || 0),
+        chants: Math.max(Number(sv.chants) || 0, Number(cv.chants) || 0),
+      };
+    }
+  }
+
+  const cmMap = new Map();
+  (preferClient
+    ? [...(serverData.customMantras || []), ...(clientData.customMantras || [])]
+    : [...(clientData.customMantras || []), ...(serverData.customMantras || [])]
+  ).forEach(m => { if (m && m.key) cmMap.set(m.key, m); });
+
+  const chMap = new Map();
+  const allChallenges = preferClient
+    ? [...(serverData.challenges || []), ...(clientData.challenges || [])]
+    : [...(clientData.challenges || []), ...(serverData.challenges || [])];
+  allChallenges.forEach(ch => {
+    if (!ch || !ch.id) return;
+    const prev = chMap.get(ch.id);
+    if (!prev) {
+      chMap.set(ch.id, { ...ch, completedDates: [...(ch.completedDates || [])] });
+    } else {
+      const dates = [...new Set([...(prev.completedDates || []), ...(ch.completedDates || [])])].sort();
+      const done = dates.length >= (ch.durationDays || prev.durationDays || 21);
+      chMap.set(ch.id, {
+        ...prev,
+        ...ch,
+        completedDates: dates,
+        status: (done || prev.status === 'completed' || ch.status === 'completed') ? 'completed' : 'active',
+      });
+    }
+  });
+
+  const primary = preferClient ? clientData : serverData;
+  const secondary = preferClient ? serverData : clientData;
+  return {
+    ...secondary,
+    ...primary,
+    schemaVersion: 4,
+    user: {
+      ...(secondary.user || {}),
+      ...(primary.user || {}),
+      name: (primary.user && primary.user.name) || (secondary.user && secondary.user.name) || 'Sadhak',
+      updatedAt: new Date(Math.max(sTs, cTs, Date.now())).toISOString(),
+    },
+    customMantras: [...cmMap.values()],
+    challenges: [...chMap.values()],
+    totalPrayers: Math.max(Number(serverData.totalPrayers) || 0, Number(clientData.totalPrayers) || 0, mergedHistory.length),
+    totalChants: Math.max(Number(serverData.totalChants) || 0, Number(clientData.totalChants) || 0),
+    prayerCounts: mergedPrayerCounts,
+    days: mergedDays,
+    history: mergedHistory,
+  };
+}
+
 module.exports = async (req, res) => {
   if (req.method === 'OPTIONS') {
     setCorsHeaders(req, res);
@@ -225,6 +326,41 @@ module.exports = async (req, res) => {
         user: { email: row.email, displayName: row.displayName },
         data: safeParseJson(row.payloadJson),
         updatedAt: row.updatedAt || null,
+      });
+    }
+
+    // POST /sync/batch (Single atomic Pull + Merge + Conditional Write — minimizes Catalyst free-tier DB writes)
+    if (req.method === 'POST' && path === '/sync/batch') {
+      const body = await readJsonBody(req);
+      const row = await findUserByEmail(app, claims.email);
+      if (!row) return sendJson(req, res, 404, { error: 'Account not found.' });
+
+      const serverData = safeParseJson(row.payloadJson);
+      const clientData = (body && body.data && typeof body.data === 'object') ? body.data : null;
+      const merged = clientData ? mergeServerAndClient(serverData, clientData) : (serverData || {});
+
+      const beforeHash = hashPayload(serverData);
+      const afterHash = hashPayload(merged);
+      const changed = !serverData || beforeHash !== afterHash;
+      let updatedAt = row.updatedAt || new Date().toISOString();
+
+      if (changed) {
+        updatedAt = new Date().toISOString();
+        const displayName = String((merged.user && merged.user.name) || row.displayName || 'Sadhak').slice(0, 60);
+        await table.updateRow({
+          ROWID: row.ROWID,
+          displayName,
+          payloadJson: JSON.stringify(merged),
+          updatedAt,
+        });
+      }
+
+      return sendJson(req, res, 200, {
+        ok: true,
+        updated: changed,
+        user: { email: row.email, displayName: row.displayName },
+        data: merged,
+        updatedAt,
       });
     }
 

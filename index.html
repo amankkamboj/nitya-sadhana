@@ -31,6 +31,10 @@
 
       <div class="header-actions">
         <span class="offline-pill" id="offlineState" hidden>Offline</span>
+        <button type="button" class="header-cloud-btn" id="cloudSyncHeaderBtn" hidden title="Cloud Sync status — click to batch sync now" aria-label="Cloud Sync">
+          <span>☁️</span>
+          <span id="cloudSyncHeaderLabel">Synced</span>
+        </button>
         <button type="button" class="header-update-btn" id="updateHeaderBtn" hidden title="Update Nitya Sadhana">
           <span>✨</span>
           <span data-i18n="updateHeaderBtn">Update</span>
@@ -1144,7 +1148,7 @@
           <div class="setting-row">
             <div class="setting-label">
               <strong>Version &amp; Updates</strong>
-              <span id="setAppVersion">Nitya Sadhana v2.4.1</span>
+              <span id="setAppVersion">Nitya Sadhana v2.5.0</span>
             </div>
             <button type="button" class="ghost-btn small-btn" id="checkUpdateBtn">Check Update</button>
           </div>
@@ -1162,6 +1166,17 @@
               <span id="setCloudAccountSub">Sign in with email to sync streaks, mantras &amp; challenges across desktop and mobile.</span>
             </div>
             <span class="status-badge" id="setCloudBadge">Local</span>
+          </div>
+          <div class="setting-row" id="setCloudModeRow" hidden>
+            <div class="setting-label">
+              <strong>Batch Sync Mode</strong>
+              <span id="setCloudPendingText">All offline changes synced</span>
+            </div>
+            <select id="setCloudSyncMode" class="select-input">
+              <option value="smart">Smart Batch (Recommended)</option>
+              <option value="daily">Daily Batch (Ultra-Low Usage)</option>
+              <option value="manual">Manual Sync Only</option>
+            </select>
           </div>
           <div class="setting-btn-row">
             <button type="button" class="gold-cta-btn small-cta small-btn" id="setCloudSignInBtn">☁️ Sign In / Create Account</button>
