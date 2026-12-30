@@ -8,12 +8,10 @@ const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 const SESSION_SECRET = process.env.SESSION_SECRET || 'nitya-sadhana-change-me-in-catalyst-env';
 
 function setCorsHeaders(req, res) {
-  const origin = req.headers.origin || '*';
-  res.setHeader('Access-Control-Allow-Origin', origin);
-  res.setHeader('Vary', 'Origin');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  res.setHeader('Access-Control-Max-Age', '86400');
+  // Zoho Catalyst Authorized Domains gateway automatically injects Access-Control-Allow-Origin.
+  // Do NOT set Access-Control-Allow-Origin here, or browsers reject the duplicate header value.
+  void req;
+  void res;
 }
 
 function sendJson(req, res, statusCode, payload) {
