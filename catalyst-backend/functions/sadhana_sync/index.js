@@ -240,8 +240,11 @@ module.exports = async (req, res) => {
   }
 
   const urlObj = new URL(req.url, 'https://catalyst.local');
-  // Normalize path whether invoked directly or via /server/sadhana_sync/...
-  const path = urlObj.pathname.replace(/^\/server\/[^/]+/, '') || '/';
+  // Normalize path across all Catalyst Advanced I/O routing variants
+  const path = urlObj.pathname
+    .replace(/^\/server\/[^/]+/, '')
+    .replace(/^\/sadhana_sync(?=\/|$)/, '')
+    .replace(/\/+$/, '') || '/';
 
   try {
     if (req.method === 'GET' && (path === '/' || path === '/health')) {
